@@ -1,0 +1,59 @@
+{
+  "bazi": [
+    {
+      "id": "canonical_2000_08_16",
+      "input": {
+        "cal_type": "公历",
+        "y": 2000,
+        "mo": 8,
+        "d": 16,
+        "h": 2,
+        "mi": 0,
+        "longitude": 116.4,
+        "use_true_solar": false,
+        "zi_time_mode": "晚子时"
+      },
+      "expect": {
+        "pillars": "庚辰 甲申 丙午 己丑",
+        "y_used": 2000,
+        "mo_used": 8,
+        "d_used": 16,
+        "h_used": 2,
+        "mi_used": 0,
+        "solar_ymdhms": "2000-08-16 02:00:00",
+        "offset_minutes": 0
+      }
+    }
+  ],
+  "ziwei": [
+    {
+      "id": "canonical_2000_08_16_female",
+      "input": {
+        "year": 2000,
+        "month": 8,
+        "day": 16,
+        "hour": 2,
+        "gender": "female"
+      },
+      "expect": {
+        "soul": "武曲",
+        "body": "文昌",
+        "fiveElementsClass": "木三局",
+        "palaces": {
+          "疾厄": ["武曲", "天相"],
+          "财帛": ["太阳", "天梁"],
+          "子女": ["七杀"],
+          "夫妻": ["天机"],
+          "兄弟": ["紫微"],
+          "命宫": [],
+          "父母": ["破军"],
+          "福德": [],
+          "田宅": ["廉贞", "天府"],
+          "官禄": ["太阴"],
+          "仆役": ["贪狼"],
+          "迁移": ["天同", "巨门"]
+        }
+      }
+    }
+  ]
+}

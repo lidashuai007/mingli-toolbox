@@ -1,0 +1,16 @@
+{
+  "name": "ziwei",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "node -e \"const {astro}=require('iztro');const r=astro.bySolar('2000-8-16',2,'女',true,'zh-CN');if(r.fiveElementsClass!=='木三局'||r.soul!=='破军'||r.body!=='文昌'){process.exit(1)}console.log('iztro golden test ok')\""
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "iztro": "^2.6.5"
+  }
+}

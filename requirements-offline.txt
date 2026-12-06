@@ -1,0 +1,8 @@
+numpy
+bidict
+cn2an
+ephem
+lunar_python
+
+# 仅在使用 app_offline.py 界面时需要
+streamlit
