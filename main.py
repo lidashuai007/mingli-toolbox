@@ -271,6 +271,8 @@ def _render_ai_messages(messages, module=None, fingerprint=None):
     for msg in messages or []:
         with st.chat_message(msg.get("role", "assistant")):
             st.markdown(msg.get("content", ""))
+            if msg.get("role", "assistant") == "assistant":
+                st.caption("⚠️ AI 生成内容，仅供参考，不作为决策依据。")
             if msg.get("elapsed_seconds") is not None:
                 st.caption(
                     f"本次生成 {msg.get('chars', 0)} 字 · 耗时 {msg['elapsed_seconds']} 秒"
