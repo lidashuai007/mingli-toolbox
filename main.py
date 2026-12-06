@@ -206,8 +206,68 @@ def _ai_job_fragment():
         st.rerun(scope="app")
 
 
-def _render_ai_messages(messages):
-    """统一渲染 AI 消息；助手消息带生成字数与耗时。"""
+def _ai_grounding_keywords(module):
+    """按已计算结果提炼可溯源关键词，供 AI 回答下方附注本地古籍。"""
+    keywords = []
+    if module == "bazi":
+        rp = st.session_state.get("rp_bazi") or {}
+        for stem, branch in rp.get("pairs", []):
+            keywords.extend([stem, branch, GAN_WUXING.get(stem, ""), ZHI_WUXING.get(branch, "")])
+        keywords.extend(rp.get("xishen", {}).get("favorite_list", []))
+        keywords.append(rp.get("geju", {}).get("name", ""))
+        keywords.extend(item.get("name", "") for item in rp.get("shensha", [])[:3])
+    elif module == "ziwei":
+        rp = st.session_state.get("rp_ziwei") or {}
+        keywords.extend([rp.get("fiveElementsClass", ""), rp.get("soul", ""), rp.get("body", "")])
+        for palace in rp.get("palaces", []):
+            if palace.get("name") in ("命宫", "身宫"):
+                keywords.extend(s.get("name", "") for s in palace.get("majorStars", []))
+        for text in collect_mutagen(rp):
+            keywords.append(text.split("（", 1)[0])
+    elif module == "name":
+        rp = st.session_state.get("rp_name") or {}
+        for row in rp.get("analysis", {}).get("rows", []):
+            keywords.extend([row.get("字", ""), row.get("五行", ""), row.get("部首", "")])
+    seen = set()
+    cleaned = []
+    for kw in keywords:
+        kw = (kw or "").strip()
+        if kw and kw not in seen and 1 <= len(kw) <= 4:
+            seen.add(kw)
+            cleaned.append(kw)
+    return cleaned
+
+
+def _ai_grounding_block(module):
+    """在 AI 回答下方展示本地古籍原文佐证，标注书名·章节与命中上下文。"""
+    terms = _ai_grounding_keywords(module)
+    blocks = []
+    for kw in terms[:5]:
+        try:
+            ranked = db.rank_classic_hits(db.search_classics(kw, context_chars=60))
+        except Exception:
+            continue
+        if ranked:
+            blocks.append((kw, ranked[:2]))
+    if not blocks:
+        return
+    module_label = {"bazi": "八字", "ziwei": "紫微", "name": "姓名"}.get(module, module)
+    with st.expander(f"📚 本地古籍佐证（{module_label}）", expanded=False):
+        st.caption("按命盘关键术语自动检索本地古籍；原文只作佐证，不等同于 AI 结论。")
+        for kw, ranked in blocks:
+            st.markdown(f"**{kw}**")
+            for entry in ranked:
+                for item in entry["items"][:2]:
+                    st.markdown(f"- 《{entry['book']}》·{item['title']}：{item['snippet']}")
+
+
+def _render_ai_messages(messages, module=None, fingerprint=None):
+    """统一渲染 AI 消息；助手消息带生成字数与耗时，并按需持久化。"""
+    if module and fingerprint:
+        if messages:
+            db.save_ai_messages(module, fingerprint, messages)
+        else:
+            db.clear_ai_messages(module, fingerprint)
     for msg in messages or []:
         with st.chat_message(msg.get("role", "assistant")):
             st.markdown(msg.get("content", ""))
@@ -215,6 +275,8 @@ def _render_ai_messages(messages):
                 st.caption(
                     f"本次生成 {msg.get('chars', 0)} 字 · 耗时 {msg['elapsed_seconds']} 秒"
                 )
+    if module in ("bazi", "ziwei", "name") and messages:
+        _ai_grounding_block(module)
 
 
 # ---------------------------------------------------------------------------
@@ -949,6 +1011,13 @@ div[data-testid="stFormSubmitButton"] button[kind="primary"]:hover {
     letter-spacing:1px;
     line-height:1.8;
 }
+.hero-input {
+    margin-top:8px;
+    color:#8a6d1f;
+    font-size:12px;
+    letter-spacing:1px;
+    line-height:1.7;
+}
 
 /* 宣纸雅韵·精修 */
 ::selection {
@@ -1018,6 +1087,63 @@ h4 {
     box-shadow: inset 0 -3px 0 #b03a2e;
 }
 
+/* App 化功能导航：吸顶胶囊分段控件 */
+.stMainBlockContainer > [data-testid="stVerticalBlock"] {
+    width: 100% !important;
+}
+.st-key-_nav_seg {
+    position: sticky;
+    top: 60px;
+    z-index: 24;
+    width: 100% !important;
+    max-width: 100% !important;
+    background: rgba(250, 245, 234, 0.92);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(176, 58, 46, 0.14);
+    border-radius: 16px;
+    padding: 5px;
+    box-shadow: 0 10px 28px rgba(120, 90, 40, 0.10);
+}
+.st-key-_nav_seg .stButtonGroup,
+.st-key-_nav_seg [role="radiogroup"] {
+    width: 100% !important;
+    max-width: 100% !important;
+}
+.st-key-_nav_seg [role="radiogroup"] {
+    gap: 4px;
+}
+button[data-variant="segmented_control"] {
+    border: none !important;
+    background: transparent !important;
+    color: var(--muted) !important;
+    font-weight: 600;
+    letter-spacing: 0;
+    font-size: 13px;
+    padding: 7px 10px !important;
+    white-space: nowrap;
+    transition: background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+}
+button[data-variant="segmented_control"]:hover {
+    background: rgba(176, 58, 46, 0.08) !important;
+    color: var(--cinnabar) !important;
+}
+button[data-variant="segmented_control"][aria-checked="true"] {
+    background: linear-gradient(135deg, #b03a2e, #c9a227) !important;
+    color: #fff !important;
+    border-radius: 12px !important;
+    box-shadow: 0 8px 18px rgba(176, 58, 46, 0.24);
+}
+button[data-variant="segmented_control"][aria-checked="true"] p,
+button[data-variant="segmented_control"][aria-checked="true"] span {
+    color: #fff !important;
+}
+.st-key-_nav_seg button[data-variant="segmented_control"] [data-testid="stMarkdownContainer"] p {
+    font-size: 13px;
+}
+.st-key-_nav_seg button[data-variant="segmented_control"] [data-testid="stIconEmoji"] {
+    font-size: 14px;
+}
+
 /* 窄屏自适应 */
 @media (max-width: 768px) {
     .hero-card { padding:14px 10px 12px; border-radius:18px; }
@@ -1027,6 +1153,27 @@ h4 {
     .pillar-card { min-width:100%; }
     .stTabs [data-baseweb="tab"] { padding:0 8px; letter-spacing:0; }
     div[data-testid="stMetric"] { padding:10px 12px; }
+    .st-key-_nav_seg {
+        top: 60px;
+        border-radius: 14px;
+        padding: 4px;
+    }
+    .st-key-_nav_seg [role="radiogroup"] {
+        flex-wrap: nowrap !important;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+    .st-key-_nav_seg [role="radiogroup"]::-webkit-scrollbar {
+        display: none;
+    }
+    .st-key-_nav_seg button[data-variant="segmented_control"] {
+        flex: 0 0 auto;
+    }
+    button[data-variant="segmented_control"] {
+        padding: 7px 10px !important;
+        font-size: 12px;
+        letter-spacing: 0;
+    }
 }
 </style>
 """
@@ -1107,6 +1254,17 @@ div[data-testid="stFormSubmitButton"] button {
 [data-testid="stExpander"] details {
     backdrop-filter:blur(8px);
     background:rgba(255,253,247,.72);
+}
+.st-key-_nav_seg {
+    background: rgba(255, 253, 247, 0.72);
+    backdrop-filter: blur(14px);
+    border-color: rgba(176, 58, 46, 0.16);
+}
+button[data-variant="segmented_control"][aria-checked="true"] {
+    background: linear-gradient(135deg, #b03a2e, #c9a227) !important;
+    color: #fff !important;
+    border-radius: 12px !important;
+    box-shadow: 0 10px 22px rgba(176, 58, 46, 0.28);
 }
 </style>
 """
@@ -2400,6 +2558,23 @@ if cal_type == "农历" and is_leap_month:
     time_display = f"闰{mo}月 " + time_display
 gender_code = 1 if gender == "男" else 0
 
+
+def _ai_chart_fp():
+    """按当前排盘输入生成指纹，用于隔离不同命盘下的 AI 对话。"""
+    parts = {
+        "cal_type": cal_type,
+        "y": y, "mo": mo, "d": d, "h": h, "mi": mi,
+        "leap": is_leap_month,
+        "true_solar": use_true_solar,
+        "longitude": longitude,
+        "timezone": tz_label,
+        "zi_mode": zi_time_mode,
+        "gender": gender,
+        "name": (name or "").strip(),
+    }
+    raw = json.dumps(parts, ensure_ascii=False, sort_keys=True)
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
+
 # 输入快照：在排盘后立即固化，供「综合报告」页签读取，
 # 避免后续各页签的 for 循环变量覆盖同名单字母变量。
 st.session_state["report_inputs"] = {
@@ -2435,6 +2610,11 @@ _ollama_ready = _ollama_status()
 _status_model = selected_model_status().get("local_model") or "未连接"
 _ai_badge = f"✅ 本地 AI：{_status_model}" if _ollama_ready else "⚠️ 本地 AI 未连接"
 _culture_line = culture_ui.cultural_greeting(datetime.date.today())
+_hero_input = f"出生：{y:04d}-{mo:02d}-{d:02d} {h:02d}:{mi:02d}（{cal_type}）· {gender}命"
+if use_true_solar:
+    _hero_input += f" → 真太阳时 {y_used:04d}-{mo_used:02d}-{d_used:02d} {h_used:02d}:{mi_used:02d}"
+elif cal_type == "农历" and is_leap_month:
+    _hero_input += f" · 闰{mo}月"
 st.markdown(
     f"""
     <div class="hero-card">
@@ -2442,6 +2622,7 @@ st.markdown(
         <div class="hero-copy">
             <div class="hero-title">☯ 命理工具箱</div>
             <div class="hero-sub">八字排盘 · 紫微斗数 · 周易占卜 · 生肖命理 · 姓名命理 · 古书合参</div>
+            <div class="hero-input">{_hero_input}</div>
             <div class="hero-greeting">{_culture_line}</div>
         </div>
         <div class="status-strip">
@@ -2455,16 +2636,119 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-tab_home, tab_bazi, tab_ziwei, tab_zhouyi, tab_shengxiao, tab_name, tab_classics, tab_schools, tab_profiles, tab_report = st.tabs(
-    [" 🏠 首页总览 ", " 🀄 八字排盘 ", " 🌀 紫微斗数 ", " ☯ 周易占卜 ", " 🐉 生肖命理 ", " 📛 姓名命理 ", " 📜 古书合参 ", " ⚖️ 流派合参 ", " 📁 命例档案 ", " 📋 综合报告 "]
+MODULES = [
+    {"label": "🏠 首页总览", "desc": "统览各模块、古籍库与最近命例。"},
+    {"label": "🀄 八字排盘", "desc": "四柱、五行能量、喜用神、格局、神煞、大运与流年详批。"},
+    {"label": "🌀 紫微斗数", "desc": "十二宫、主星、四化、身宫、大限与流年盘。"},
+    {"label": "☯ 周易占卜", "desc": "时间起卦、大衍筮法、手动六爻与卦辞。"},
+    {"label": "🐉 生肖命理", "desc": "十二生肖、合冲刑害破与五行速查。"},
+    {"label": "📛 姓名命理", "desc": "拆字、三才五格、康熙笔画与改名候选。"},
+    {"label": "📜 古书合参", "desc": "多部古籍原文检索与出处引用。"},
+    {"label": "⚖️ 流派合参", "desc": "八字五派同盘合参与重合投票。"},
+    {"label": "📁 命例档案", "desc": "命例保存、搜索、编辑、归档与一键载入。"},
+    {"label": "📋 综合报告", "desc": "各模块结果合成可导出的 Markdown 报告。"},
+]
+MODULE_LABELS = [m["label"] for m in MODULES]
+
+if "active_module" not in st.session_state:
+    st.session_state["active_module"] = "🏠 首页总览"
+if st.session_state["active_module"] not in MODULE_LABELS:
+    st.session_state["active_module"] = "🏠 首页总览"
+
+
+def _nav_commit():
+    st.session_state["active_module"] = st.session_state["_nav_seg"]
+
+
+st.segmented_control(
+    "功能导航",
+    MODULE_LABELS,
+    default=st.session_state["active_module"],
+    key="_nav_seg",
+    on_change=_nav_commit,
+    label_visibility="collapsed",
+    width="stretch",
+    wrap=True,
 )
+active_module = st.session_state["active_module"]
+
+
+def _ensure_report_results():
+    """综合报告进入时，若四大模块结果缺失或输入已变化，则补算并写入 session_state。"""
+    _fp = (
+        solar.getYear(), solar.getMonth(), solar.getDay(), h_used, gender_code,
+        (name or "").strip(), zi_time_mode,
+    )
+    if st.session_state.get("_report_fp") == _fp and "rp_bazi" in st.session_state:
+        return
+
+    pairs = [(year_gan, year_zhi), (month_gan, month_zhi), (day_gan, day_zhi), (time_gan, time_zhi)]
+    strength = analyze_strength(pairs, day_gan)
+    xishen = derive_xishen(day_gan, strength["ratio"])
+    geju = compute_geju(day_gan, month_zhi, [year_gan, month_gan, day_gan, time_gan])
+    shensha = compute_shensha(pairs, day_gan, eight.getDayXunKong())
+    counts = {w: 0 for w in WX_ORDER}
+    for gan, zhi in pairs:
+        counts[GAN_WUXING[gan]] += 1
+        counts[ZHI_WUXING[zhi]] += 1
+    dayun_preview = []
+    try:
+        yun = eight.getYun(gender_code)
+        for dy in yun.getDaYun():
+            gz = dy.getGanZhi()
+            if not gz:
+                continue
+            info = dayun_summary(day_gan, gz, xishen)
+            dayun_preview.append(f"{dy.getStartYear()}–{dy.getEndYear()} {gz} {info['text']}")
+    except Exception:
+        dayun_preview = []
+    pillar_relations = compute_pillar_relations(pairs)
+    st.session_state["rp_bazi"] = {
+        "pairs": pairs,
+        "strength": strength,
+        "xishen": xishen,
+        "geju": geju,
+        "shensha": shensha,
+        "counts": counts,
+        "dayun_preview": dayun_preview,
+        "pillar_relations": pillar_relations,
+    }
+
+    animal = ZHI_ANIMAL[year_zhi]
+    zhi = SHENGXIAO[animal][0]
+    st.session_state["rp_shengxiao"] = {
+        "animal": animal,
+        "zhi": zhi,
+        "element": SHENGXIAO[animal][1],
+        "desc": SHENGXIAO[animal][2],
+        "att": zhi_atts[zhi],
+    }
+
+    ziwei_result, ziwei_err = run_ziwei(
+        solar.getYear(), solar.getMonth(), solar.getDay(), h_used, gender_code,
+        target_year=datetime.date.today().year,
+    )
+    st.session_state["rp_ziwei"] = ziwei_result if not ziwei_err else None
+
+    if (name or "").strip():
+        name_analysis = analyze_name(name, xishen, stroke_system="简体笔画", wuxing_school="手工校订")
+        st.session_state["rp_name"] = {
+            "name": name,
+            "stroke_system": "简体笔画",
+            "wuxing_school": "手工校订",
+            "analysis": name_analysis,
+        }
+    else:
+        st.session_state["rp_name"] = None
+
+    st.session_state["_report_fp"] = _fp
 
 
 # ---------------------------------------------------------------------------
 # 首页总览
 # ---------------------------------------------------------------------------
 
-with tab_home:
+if active_module == "🏠 首页总览":
     st.subheader("首页总览")
     st.caption("一个入口，统览八字、紫微、周易、生肖、姓名与古书合参；点击上方页签进入对应模块。")
 
@@ -2478,28 +2762,16 @@ with tab_home:
     _home_m3.metric("命例档案", f"{_home_profiles} 条")
     _home_m4.metric("本地 AI", "已连接" if _home_ai_ready else "未连接")
 
-    _home_modules = [
-        ("🀄", "八字排盘", "四柱、五行能量、喜用神、格局、神煞、大运与流年详批。"),
-        ("🌀", "紫微斗数", "十二宫、主星、四化、身宫、大限与流年盘，支持交互查看三方四正。"),
-        ("☯", "周易占卜", "时间起卦、随机大衍筮法、手动输入六爻，自动排本卦/之卦与卦辞。"),
-        ("🐉", "生肖命理", "十二生肖详解、合冲刑害破、生肖关系矩阵与五行速查。"),
-        ("📛", "姓名命理", "姓名拆字、三才五格、康熙笔画、五行流派与改名/取名候选。"),
-        ("📜", "古书合参", "多部古籍原文检索、简繁归一、同义词扩展与原文出处引用。"),
-        ("⚖️", "流派合参", "八字五派同盘合参，重合投票与反向命中率校准。"),
-        ("📁", "命例档案", "命例保存、搜索、编辑、归档、批量管理与一键载入。"),
-        ("📋", "综合报告", "将本次各模块结果合成一份可导出的 Markdown 报告。"),
-    ]
-    _home_cards = "".join(
-        f"""
-        <div class="module-card">
-            <div class="module-icon">{icon}</div>
-            <div class="module-name">{name}</div>
-            <div class="module-desc">{desc}</div>
-        </div>
-        """
-        for icon, name, desc in _home_modules
-    )
-    st.markdown(f'<div class="module-grid">{_home_cards}</div>', unsafe_allow_html=True)
+    _home_modules = [m for m in MODULES if m["label"] != "🏠 首页总览"]
+    _home_cols = st.columns(3)
+    for _idx, _m in enumerate(_home_modules):
+        with _home_cols[_idx % 3]:
+            with st.container(border=True):
+                if st.button(_m["label"], key=f"home_module_{_idx}", width="stretch"):
+                    st.session_state["active_module"] = _m["label"]
+                    st.session_state["_nav_seg"] = _m["label"]
+                    st.rerun()
+                st.caption(_m["desc"])
 
     _home_conn = db.get_conn()
     _home_school_rows = _home_conn.execute(
@@ -2572,7 +2844,7 @@ with tab_home:
 # 命例档案
 # ---------------------------------------------------------------------------
 
-with tab_profiles:
+if active_module == "📁 命例档案":
     st.subheader("命例档案")
     st.caption("搜索、查看、编辑、删除本地保存的命例记录。")
 
@@ -2873,7 +3145,7 @@ with tab_profiles:
 # 八字
 # ---------------------------------------------------------------------------
 
-with tab_bazi:
+if active_module == "🀄 八字排盘":
     st.subheader("四柱八字")
     st.caption("先看四柱与大运，再结合下方白话解读；古籍原文只作佐证，不作唯一结论。")
     st.caption(
@@ -3124,8 +3396,13 @@ with tab_bazi:
     st.markdown('<div class="mystic-card" style="margin-top:6px;"><h4>AI 白话解读（手动触发）</h4>', unsafe_allow_html=True)
     st.caption("仅在你点击按钮时调用 AI；不点击则不会发起请求，AI 失败也不会影响排盘。")
     st.caption(_ai_status_caption())
-    if "bazi_ai_messages" not in st.session_state:
-        st.session_state.bazi_ai_messages = []
+    _bazi_ai_fp = _ai_chart_fp()
+    if (
+        st.session_state.get("bazi_ai_fp") != _bazi_ai_fp
+        or "bazi_ai_messages" not in st.session_state
+    ):
+        st.session_state.bazi_ai_messages = db.load_ai_messages("bazi", _bazi_ai_fp)
+        st.session_state.bazi_ai_fp = _bazi_ai_fp
 
     job = st.session_state.get("ai_job")
     if job and job.get("kind") == "bazi":
@@ -3172,7 +3449,7 @@ with tab_bazi:
         st.session_state.bazi_ai_context = None
         st.rerun()
 
-    _render_ai_messages(st.session_state.bazi_ai_messages)
+    _render_ai_messages(st.session_state.bazi_ai_messages, "bazi", _bazi_ai_fp)
     st.markdown("</div>", unsafe_allow_html=True)
 
     question = st.chat_input("继续追问命理问题……")
@@ -3324,7 +3601,7 @@ with tab_bazi:
 # 周易
 # ---------------------------------------------------------------------------
 
-with tab_zhouyi:
+if active_module == "☯ 周易占卜":
     st.subheader("周易占卜")
     st.caption("心静再起卦，一事一占；卦象只作参考，动爻提示当下变化。")
     st.caption("本卦 · 之卦 · 动爻 · 卦辞爻辞，全部由本地大衍筮法 / 时间起卦生成。")
@@ -3416,7 +3693,7 @@ with tab_zhouyi:
 # 紫微
 # ---------------------------------------------------------------------------
 
-with tab_ziwei:
+if active_module == "🌀 紫微斗数":
     st.subheader("紫微斗数命盘")
     st.caption("先看命宫与身宫，再点宫位看三方四正；大限流年供时间节点参考。")
     st.caption("使用本地 iztro 引擎排盘，宫位星曜、四化、身宫、大限一应俱全。")
@@ -3643,8 +3920,13 @@ with tab_ziwei:
         st.markdown('<div class="mystic-card" style="margin-top:10px;"><h4>AI 紫微分析（手动触发）</h4>', unsafe_allow_html=True)
         st.caption("仅在你点击按钮时调用 AI；不点击则不会发起请求。")
         st.caption(_ai_status_caption())
-        if "ziwei_ai_messages" not in st.session_state:
-            st.session_state.ziwei_ai_messages = []
+        _ziwei_ai_fp = _ai_chart_fp()
+        if (
+            st.session_state.get("ziwei_ai_fp") != _ziwei_ai_fp
+            or "ziwei_ai_messages" not in st.session_state
+        ):
+            st.session_state.ziwei_ai_messages = db.load_ai_messages("ziwei", _ziwei_ai_fp)
+            st.session_state.ziwei_ai_fp = _ziwei_ai_fp
 
         job = st.session_state.get("ai_job")
         if job and job.get("kind") == "ziwei":
@@ -3689,7 +3971,7 @@ with tab_ziwei:
             st.session_state.ziwei_ai_context = None
             st.rerun()
 
-        _render_ai_messages(st.session_state.ziwei_ai_messages)
+        _render_ai_messages(st.session_state.ziwei_ai_messages, "ziwei", _ziwei_ai_fp)
         st.markdown("</div>", unsafe_allow_html=True)
 
         ziwei_question = st.chat_input("继续追问紫微问题……", key="ziwei_chat_input")
@@ -3755,7 +4037,7 @@ with tab_ziwei:
 # 生肖
 # ---------------------------------------------------------------------------
 
-with tab_shengxiao:
+if active_module == "🐉 生肖命理":
     st.subheader("生肖命理")
     st.caption("生肖以出生年支为纲，合冲刑害是关系参考，具体仍要回到八字全盘。")
     st.caption("生肖由出生年支推得；合冲刑害破关系仅供传统民俗参考。")
@@ -3845,7 +4127,7 @@ with tab_shengxiao:
 # 姓名命理
 # ---------------------------------------------------------------------------
 
-with tab_name:
+if active_module == "📛 姓名命理":
     st.subheader("姓名命理 · 姓名与八字合参")
     st.caption("姓名重在使用与音义，五行笔画只是民俗参考；可先试算，再决定是否沿用。")
     st.caption("用八字喜用神、汉字五行与古籍字义，分析姓名是否补益命局。")
@@ -4031,8 +4313,13 @@ with tab_name:
         st.markdown('<div class="mystic-card" style="margin-top:6px;"><h4>AI 姓名分析（手动触发）</h4>', unsafe_allow_html=True)
         st.caption("仅在你点击按钮时调用 AI；不点击则不会发起请求。")
         st.caption(_ai_status_caption())
-        if "name_ai_messages" not in st.session_state:
-            st.session_state.name_ai_messages = []
+        _name_ai_fp = _ai_chart_fp()
+        if (
+            st.session_state.get("name_ai_fp") != _name_ai_fp
+            or "name_ai_messages" not in st.session_state
+        ):
+            st.session_state.name_ai_messages = db.load_ai_messages("name", _name_ai_fp)
+            st.session_state.name_ai_fp = _name_ai_fp
 
         job = st.session_state.get("ai_job")
         if job and job.get("kind") == "name":
@@ -4082,7 +4369,7 @@ with tab_name:
             st.session_state.name_ai_prompt = None
             st.rerun()
 
-        _render_ai_messages(st.session_state.name_ai_messages)
+        _render_ai_messages(st.session_state.name_ai_messages, "name", _name_ai_fp)
         st.markdown("</div>", unsafe_allow_html=True)
 
         name_question = st.chat_input("继续追问姓名问题……", key="name_chat_input")
@@ -4111,7 +4398,7 @@ with tab_name:
 # 古书合参
 # ---------------------------------------------------------------------------
 
-with tab_classics:
+if active_module == "📜 古书合参":
     st.subheader("古书合参 · 多典互证")
     st.caption("输入一个关键词，系统会在本地古籍中检索原文；多书互证比单书命中更可信。")
     st.caption("在本地古籍库中检索关键词，按典籍并列原文，并给出合参提示。仅供研读参考。")
@@ -4298,7 +4585,7 @@ with tab_classics:
 # 流派合参
 # ---------------------------------------------------------------------------
 
-with tab_schools:
+if active_module == "⚖️ 流派合参":
     st.subheader("八字五派合参")
     st.caption("同一生辰跑子平用神 / 神煞 / 纳音 / 调候 / 旺衰五套规则，重合为高置信、分歧为变量；权重由已发生案例反向校准。")
 
@@ -4528,10 +4815,11 @@ def _build_report_citation_blocks(rp_bz, rp_zw, rp_sx, rp_nm, limit=3):
     return blocks
 
 
-with tab_report:
+if active_module == "📋 综合报告":
     st.subheader("综合报告")
     st.caption("报告只汇总当前会话已经算出的内容；规则结果与 AI 内容会分开标注。")
     st.caption("把本次会话已算出的八字、紫微、生肖、姓名结果拼成一份可导出的 Markdown 报告（只读快照）。")
+    _ensure_report_results()
     report_mode = st.radio(
         "报告模板",
         ["完整版", "简洁版"],

@@ -37,6 +37,8 @@ class TestProfileBatchArchive(unittest.TestCase):
             default_timeout=240,
         )
         cls.at.run()
+        cls.at.session_state["active_module"] = "📁 命例档案"
+        cls.at.run()
 
     @classmethod
     def tearDownClass(cls):

@@ -2,8 +2,14 @@ __pycache__/
 *.pyc
 *.log
 *.bin
+*.db-shm
+*.db-wal
 node_modules/
 mingli.db
 exports/
 recent_places.json
 .streamlit/secrets.toml
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini

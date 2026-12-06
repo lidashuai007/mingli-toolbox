@@ -29,6 +29,8 @@ class TestZiweiInteraction(unittest.TestCase):
             default_timeout=240,
         )
         cls.at.run()
+        cls.at.session_state["active_module"] = "🌀 紫微斗数"
+        cls.at.run()
 
     def test_controls_present(self):
         self.assertTrue(any(d.label == "⬇ 导出命盘 HTML" for d in self.at.download_button))

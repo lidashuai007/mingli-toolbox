@@ -144,6 +144,14 @@ def init_db():
             module TEXT,
             payload TEXT
         );
+        CREATE TABLE IF NOT EXISTS ai_messages (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            module TEXT,
+            fingerprint TEXT,
+            messages TEXT,
+            created_at TEXT,
+            UNIQUE(module, fingerprint)
+        );
         CREATE TABLE IF NOT EXISTS classics (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             book TEXT,
@@ -323,6 +331,51 @@ def update_history(history_id, name=None, category=None, note=None, tags=None):
 def delete_history(history_id):
     conn = get_conn()
     conn.execute("DELETE FROM history WHERE id = ?", (history_id,))
+    conn.commit()
+    conn.close()
+
+
+def save_ai_messages(module, fingerprint, messages):
+    """按「模块 + 命盘指纹」保存最近一次 AI 对话，便于刷新/重启后继续。"""
+    payload = json.dumps(messages or [], ensure_ascii=False)
+    created_at = datetime.datetime.now().isoformat(timespec="seconds")
+    conn = get_conn()
+    conn.execute(
+        """
+        INSERT INTO ai_messages(module, fingerprint, messages, created_at)
+        VALUES(?, ?, ?, ?)
+        ON CONFLICT(module, fingerprint)
+        DO UPDATE SET messages = excluded.messages, created_at = excluded.created_at
+        """,
+        (module, fingerprint, payload, created_at),
+    )
+    conn.commit()
+    conn.close()
+
+
+def load_ai_messages(module, fingerprint):
+    """读取指定模块与命盘指纹下的最近一次 AI 对话；不存在或损坏时返回空列表。"""
+    conn = get_conn()
+    row = conn.execute(
+        "SELECT messages FROM ai_messages WHERE module = ? AND fingerprint = ?",
+        (module, fingerprint),
+    ).fetchone()
+    conn.close()
+    if not row:
+        return []
+    try:
+        messages = json.loads(row["messages"])
+        return messages if isinstance(messages, list) else []
+    except Exception:
+        return []
+
+
+def clear_ai_messages(module, fingerprint):
+    conn = get_conn()
+    conn.execute(
+        "DELETE FROM ai_messages WHERE module = ? AND fingerprint = ?",
+        (module, fingerprint),
+    )
     conn.commit()
     conn.close()
 

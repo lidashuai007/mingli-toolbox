@@ -36,6 +36,22 @@ class TestDatabase(unittest.TestCase):
         db.delete_history(hid)
         self.assertIsNone(db.get_history(hid))
 
+    def test_ai_messages_persistence(self):
+        fp = "fp-test-123"
+        messages = [
+            {"role": "user", "content": "我的八字怎么样？", "time": "2026-12-07 00:00:00"},
+            {"role": "assistant", "content": "白话解读……", "time": "2026-12-07 00:00:01"},
+        ]
+        db.save_ai_messages("bazi", fp, messages)
+        try:
+            self.assertEqual(db.load_ai_messages("bazi", fp), messages)
+            self.assertEqual(db.load_ai_messages("ziwei", fp), [])
+            db.save_ai_messages("bazi", fp, [{"role": "assistant", "content": "更新后"}])
+            self.assertEqual(db.load_ai_messages("bazi", fp)[0]["content"], "更新后")
+        finally:
+            db.clear_ai_messages("bazi", fp)
+        self.assertEqual(db.load_ai_messages("bazi", fp), [])
+
     def test_search_history(self):
         hid = db.save_history("八字", {"姓名": "张三"}, name="张三", category="客户")
         rows = db.search_history("张三")

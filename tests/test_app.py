@@ -17,32 +17,44 @@ class TestStreamlitRegression(unittest.TestCase):
         )
         cls.at.run()
 
+    def _activate(self, label):
+        self.at.session_state["active_module"] = label
+        self.at.run()
+
     def test_no_exceptions(self):
         self.assertEqual(len(self.at.exception), 0)
 
-    def test_ten_tabs(self):
-        self.assertEqual(len(self.at.tabs), 10)
+    def test_ten_modules(self):
+        segs = self.at.segmented_control
+        self.assertEqual(len(segs), 1)
+        self.assertEqual(len(segs[0].options), 10)
 
     def test_home_dashboard_present(self):
+        self._activate("🏠 首页总览")
         markdown_values = [m.value for m in self.at.markdown]
         self.assertTrue(any("首页总览" in v for v in markdown_values))
-        self.assertTrue(any("module-card" in v for v in markdown_values))
+        home_btns = [b for b in self.at.button if str(b.key).startswith("home_module_")]
+        self.assertEqual(len(home_btns), 9)
 
     def test_home_hero_has_cultural_greeting(self):
+        self._activate("🏠 首页总览")
         markdown_values = [m.value for m in self.at.markdown]
         self.assertTrue(any("节气" in v for v in markdown_values))
         self.assertTrue(any("今日农历" in v for v in markdown_values))
 
     def test_wuxing_radar_rendered(self):
+        self._activate("🀄 八字排盘")
         markdown_values = [m.value for m in self.at.markdown]
         self.assertTrue(any('viewBox="0 0 320 300"' in v for v in markdown_values))
 
     def test_pillar_luopan_rendered(self):
+        self._activate("🀄 八字排盘")
         markdown_values = [m.value for m in self.at.markdown]
         self.assertTrue(any('class="luopan"' in v for v in markdown_values))
         self.assertTrue(any('lp-center' in v for v in markdown_values))
 
     def test_sidebar_guide_and_faq_present(self):
+        self._activate("🏠 首页总览")
         expander_labels = {e.label for e in self.at.expander}
         self.assertIn("📖 三步上手", expander_labels)
         self.assertIn("❓ 命理结果是绝对的吗？", expander_labels)
@@ -57,11 +69,22 @@ class TestStreamlitRegression(unittest.TestCase):
         self.assertIn("界面模式", radios)
 
     def test_report_citation_locator_present(self):
+        self._activate("🀄 八字排盘")
+        self._activate("📋 综合报告")
         expander_labels = {e.label for e in self.at.expander}
         self.assertIn("📍 引用原文定位", expander_labels)
         self.assertTrue(any(label.startswith("报告·") for label in expander_labels))
 
+    def test_report_precomputes_without_visiting_modules(self):
+        self._activate("📋 综合报告")
+        self.assertEqual(len(self.at.exception), 0)
+        markdown_values = [m.value for m in self.at.markdown]
+        self.assertTrue(any("四柱：" in v for v in markdown_values))
+        expander_labels = {e.label for e in self.at.expander}
+        self.assertTrue(any(label.startswith("报告·") for label in expander_labels))
+
     def test_liunian_table_has_detailed_plain_text(self):
+        self._activate("🀄 八字排盘")
         liunian_df = None
         for dataframe in self.at.dataframe:
             value = dataframe.value
@@ -72,6 +95,42 @@ class TestStreamlitRegression(unittest.TestCase):
         self.assertIsNotNone(liunian_df)
         first_tip = str(liunian_df.iloc[0]["白话提示"])
         self.assertIn("运：", first_tip)
+
+    def test_zhouyi_cast_control_present(self):
+        self._activate("☯ 周易占卜")
+        self.assertEqual(len(self.at.exception), 0)
+        button_labels = {b.label for b in self.at.button}
+        self.assertIn("🔮 起卦 / 解卦", button_labels)
+
+    def test_shengxiao_matrix_rendered(self):
+        self._activate("🐉 生肖命理")
+        self.assertEqual(len(self.at.exception), 0)
+        markdown_values = [m.value for m in self.at.markdown]
+        self.assertTrue(any("sx-matrix" in v for v in markdown_values))
+
+    def test_name_module_prompts_when_empty(self):
+        self._activate("📛 姓名命理")
+        self.assertEqual(len(self.at.exception), 0)
+        info_values = [m.value for m in self.at.info]
+        self.assertTrue(any("请先在左侧填写并确认姓名" in v for v in info_values))
+
+    def test_classics_search_controls_present(self):
+        self._activate("📜 古书合参")
+        self.assertEqual(len(self.at.exception), 0)
+        text_labels = {t.label for t in self.at.text_input}
+        self.assertIn("输入合参关键词（如：伤官、火、乾、紫微、鼠、财）", text_labels)
+        button_labels = {b.label for b in self.at.button}
+        self.assertIn("🔍 搜索 / 确认", button_labels)
+
+    def test_ai_grounding_block_present(self):
+        self._activate("🀄 八字排盘")
+        self.at.session_state["bazi_ai_messages"] = [
+            {"role": "assistant", "content": "测试 AI 回答", "time": "2026-12-07 00:00:00"}
+        ]
+        self.at.run()
+        self.assertEqual(len(self.at.exception), 0)
+        expander_labels = {e.label for e in self.at.expander}
+        self.assertIn("📚 本地古籍佐证（八字）", expander_labels)
 
 
 if __name__ == "__main__":
