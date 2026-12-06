@@ -1018,6 +1018,37 @@ div[data-testid="stFormSubmitButton"] button[kind="primary"]:hover {
     letter-spacing:1px;
     line-height:1.7;
 }
+.hero-pillars {
+    display:flex;
+    gap:8px;
+    justify-content:center;
+    flex-wrap:wrap;
+    margin-top:10px;
+}
+.hero-pillar {
+    display:inline-flex;
+    align-items:center;
+    gap:4px;
+    background:rgba(255,253,247,.82);
+    border:1px solid rgba(176,58,46,.16);
+    border-radius:12px;
+    padding:5px 11px;
+    box-shadow:0 2px 10px rgba(120,90,40,.07);
+}
+.hero-pillar em {
+    font-style:normal;
+    font-size:10px;
+    color:#8a7b63;
+    letter-spacing:1px;
+}
+.hero-pillar b {
+    font-size:20px;
+    line-height:1;
+    font-family:"STSong","SimSun","Noto Serif SC",serif;
+}
+.hero-pillar b + b {
+    font-size:17px;
+}
 
 /* 宣纸雅韵·精修 */
 ::selection {
@@ -1110,7 +1141,7 @@ h4 {
     max-width: 100% !important;
 }
 .st-key-_nav_seg [role="radiogroup"] {
-    gap: 4px;
+    gap: 3px;
 }
 button[data-variant="segmented_control"] {
     border: none !important;
@@ -1118,8 +1149,8 @@ button[data-variant="segmented_control"] {
     color: var(--muted) !important;
     font-weight: 600;
     letter-spacing: 0;
-    font-size: 13px;
-    padding: 7px 10px !important;
+    font-size: 12px;
+    padding: 6px 9px !important;
     white-space: nowrap;
     transition: background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
 }
@@ -1138,10 +1169,10 @@ button[data-variant="segmented_control"][aria-checked="true"] span {
     color: #fff !important;
 }
 .st-key-_nav_seg button[data-variant="segmented_control"] [data-testid="stMarkdownContainer"] p {
-    font-size: 13px;
+    font-size: 12px;
 }
 .st-key-_nav_seg button[data-variant="segmented_control"] [data-testid="stIconEmoji"] {
-    font-size: 14px;
+    font-size: 13px;
 }
 
 /* 窄屏自适应 */
@@ -2615,6 +2646,16 @@ if use_true_solar:
     _hero_input += f" → 真太阳时 {y_used:04d}-{mo_used:02d}-{d_used:02d} {h_used:02d}:{mi_used:02d}"
 elif cal_type == "农历" and is_leap_month:
     _hero_input += f" · 闰{mo}月"
+_hero_pillars = "".join(
+    f'<span class="hero-pillar" title="{title}柱"><em>{title}</em><b style="color:{WX_COLOR[GAN_WUXING[gan]]}">{gan}</b>'
+    f'<b style="color:{WX_COLOR[ZHI_WUXING[zhi]]}">{zhi}</b></span>'
+    for title, gan, zhi in (
+        ("年", year_gan, year_zhi),
+        ("月", month_gan, month_zhi),
+        ("日", day_gan, day_zhi),
+        ("时", time_gan, time_zhi),
+    )
+)
 st.markdown(
     f"""
     <div class="hero-card">
@@ -2623,6 +2664,7 @@ st.markdown(
             <div class="hero-title">☯ 命理工具箱</div>
             <div class="hero-sub">八字排盘 · 紫微斗数 · 周易占卜 · 生肖命理 · 姓名命理 · 古书合参</div>
             <div class="hero-input">{_hero_input}</div>
+            <div class="hero-pillars">{_hero_pillars}</div>
             <div class="hero-greeting">{_culture_line}</div>
         </div>
         <div class="status-strip">
@@ -2749,7 +2791,7 @@ def _ensure_report_results():
 # ---------------------------------------------------------------------------
 
 if active_module == "🏠 首页总览":
-    st.subheader("首页总览")
+    st.subheader("🏠 首页总览")
     st.caption("一个入口，统览八字、紫微、周易、生肖、姓名与古书合参；点击上方页签进入对应模块。")
 
     _home_books = len(db.list_classic_books())
@@ -2845,7 +2887,7 @@ if active_module == "🏠 首页总览":
 # ---------------------------------------------------------------------------
 
 if active_module == "📁 命例档案":
-    st.subheader("命例档案")
+    st.subheader("📁 命例档案")
     st.caption("搜索、查看、编辑、删除本地保存的命例记录。")
 
     profile_quick = st.radio(
@@ -3146,7 +3188,7 @@ if active_module == "📁 命例档案":
 # ---------------------------------------------------------------------------
 
 if active_module == "🀄 八字排盘":
-    st.subheader("四柱八字")
+    st.subheader("🀄 四柱八字")
     st.caption("先看四柱与大运，再结合下方白话解读；古籍原文只作佐证，不作唯一结论。")
     st.caption(
         f"农历：{lunar.toString()}　|　"
@@ -3602,7 +3644,7 @@ if active_module == "🀄 八字排盘":
 # ---------------------------------------------------------------------------
 
 if active_module == "☯ 周易占卜":
-    st.subheader("周易占卜")
+    st.subheader("☯ 周易占卜")
     st.caption("心静再起卦，一事一占；卦象只作参考，动爻提示当下变化。")
     st.caption("本卦 · 之卦 · 动爻 · 卦辞爻辞，全部由本地大衍筮法 / 时间起卦生成。")
 
@@ -3694,7 +3736,7 @@ if active_module == "☯ 周易占卜":
 # ---------------------------------------------------------------------------
 
 if active_module == "🌀 紫微斗数":
-    st.subheader("紫微斗数命盘")
+    st.subheader("🌀 紫微斗数命盘")
     st.caption("先看命宫与身宫，再点宫位看三方四正；大限流年供时间节点参考。")
     st.caption("使用本地 iztro 引擎排盘，宫位星曜、四化、身宫、大限一应俱全。")
 
@@ -4038,7 +4080,7 @@ if active_module == "🌀 紫微斗数":
 # ---------------------------------------------------------------------------
 
 if active_module == "🐉 生肖命理":
-    st.subheader("生肖命理")
+    st.subheader("🐉 生肖命理")
     st.caption("生肖以出生年支为纲，合冲刑害是关系参考，具体仍要回到八字全盘。")
     st.caption("生肖由出生年支推得；合冲刑害破关系仅供传统民俗参考。")
 
@@ -4128,7 +4170,7 @@ if active_module == "🐉 生肖命理":
 # ---------------------------------------------------------------------------
 
 if active_module == "📛 姓名命理":
-    st.subheader("姓名命理 · 姓名与八字合参")
+    st.subheader("📛 姓名命理 · 姓名与八字合参")
     st.caption("姓名重在使用与音义，五行笔画只是民俗参考；可先试算，再决定是否沿用。")
     st.caption("用八字喜用神、汉字五行与古籍字义，分析姓名是否补益命局。")
 
@@ -4399,7 +4441,7 @@ if active_module == "📛 姓名命理":
 # ---------------------------------------------------------------------------
 
 if active_module == "📜 古书合参":
-    st.subheader("古书合参 · 多典互证")
+    st.subheader("📜 古书合参 · 多典互证")
     st.caption("输入一个关键词，系统会在本地古籍中检索原文；多书互证比单书命中更可信。")
     st.caption("在本地古籍库中检索关键词，按典籍并列原文，并给出合参提示。仅供研读参考。")
 
@@ -4586,7 +4628,7 @@ if active_module == "📜 古书合参":
 # ---------------------------------------------------------------------------
 
 if active_module == "⚖️ 流派合参":
-    st.subheader("八字五派合参")
+    st.subheader("⚖️ 八字五派合参")
     st.caption("同一生辰跑子平用神 / 神煞 / 纳音 / 调候 / 旺衰五套规则，重合为高置信、分歧为变量；权重由已发生案例反向校准。")
 
     school_outputs, school_chart = schools.run_all_schools(pairs)
@@ -4816,7 +4858,7 @@ def _build_report_citation_blocks(rp_bz, rp_zw, rp_sx, rp_nm, limit=3):
 
 
 if active_module == "📋 综合报告":
-    st.subheader("综合报告")
+    st.subheader("📋 综合报告")
     st.caption("报告只汇总当前会话已经算出的内容；规则结果与 AI 内容会分开标注。")
     st.caption("把本次会话已算出的八字、紫微、生肖、姓名结果拼成一份可导出的 Markdown 报告（只读快照）。")
     _ensure_report_results()
