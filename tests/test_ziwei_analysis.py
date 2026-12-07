@@ -5,7 +5,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from ziwei_analysis import decadal_plain, format_sihua, yearly_plain
+from ziwei_analysis import decadal_plain, format_sihua, yearly_plain, yearly_palace_branches
 
 
 class TestZiweiAnalysis(unittest.TestCase):
@@ -57,6 +57,24 @@ class TestZiweiAnalysis(unittest.TestCase):
         self.assertIn("太阳化禄", text)
         self.assertIn("太阴化忌", text)
         self.assertIn("见化忌", text)
+
+    def test_yearly_palace_branches(self):
+        result = {
+            "yearly": {
+                "palaceNames": [
+                    "财帛", "子女", "夫妻", "兄弟", "命宫", "父母",
+                    "福德", "田宅", "官禄", "仆役", "迁移", "疾厄",
+                ],
+                "index": 4,
+                "earthlyBranch": "午",
+            }
+        }
+        branches = yearly_palace_branches(result)
+        self.assertEqual(branches[4], "午")
+        self.assertEqual(branches[5], "未")
+        self.assertEqual(branches[0], "寅")
+        self.assertEqual(branches[3], "巳")
+        self.assertEqual(branches[11], "丑")
 
 
 if __name__ == "__main__":

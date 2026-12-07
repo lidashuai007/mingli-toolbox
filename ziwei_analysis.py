@@ -4,6 +4,33 @@
 from data_kb import PALACE_MEANING, SIHUA
 
 
+ZHI_ORDER = ["子", "丑", "寅", "卯", "辰", "巳", "午", "未", "申", "酉", "戌", "亥"]
+
+
+def yearly_palace_branches(result):
+    """推算出流年十二宫各自的地支（宫位列表索引 → 地支）。
+
+    流年命宫地支即流年岁支；其余宫位按固定十二宫顺序逐位前进一位。
+    """
+    yearly = result.get("yearly") or {}
+    palace_names = yearly.get("palaceNames") or []
+    index = yearly.get("index")
+    year_branch = yearly.get("earthlyBranch")
+    if (
+        not palace_names
+        or not isinstance(index, int)
+        or not (0 <= index < len(palace_names))
+        or year_branch not in ZHI_ORDER
+    ):
+        return {}
+    start = ZHI_ORDER.index(year_branch)
+    branches = {}
+    for offset, _name in enumerate(palace_names):
+        list_idx = (index + offset) % len(palace_names)
+        branches[list_idx] = ZHI_ORDER[(start + offset) % 12]
+    return branches
+
+
 def palace_major_stars(palace):
     return "、".join(
         star.get("name", "")

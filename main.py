@@ -4510,17 +4510,53 @@ if active_module == "🌀 紫微斗数":
                     )
 
         if yearly:
-            with st.expander("流年十二宫流耀", expanded=False):
-                st.caption("流年盘宫位与流耀，流年命宫已加粗标注。")
-                liunian_rows = ["| 宫位 | 地支 | 流耀 |", "| --- | --- | --- |"]
+            with st.expander("流年十二宫流耀与三方四正", expanded=False):
+                st.caption("流年盘宫位与流耀，流年命宫已加粗标注；下方可按流年地支查看三方四正。")
+                yearly_names = yearly.get("palaceNames") or []
                 yearly_stars = yearly.get("stars") or []
-                for i, palace_name in enumerate(yearly.get("palaceNames") or []):
-                    p = palace_by_name(ziwei_result, palace_name)
-                    branch = p.get("earthlyBranch", "") if p else ""
+                yearly_branches = ziwei_analysis.yearly_palace_branches(ziwei_result)
+                liunian_rows = ["| 宫位 | 流年地支 | 流耀 |", "| --- | --- | --- |"]
+                for i, palace_name in enumerate(yearly_names):
+                    branch = yearly_branches.get(i, "")
                     star_text = "、".join(yearly_stars[i]) if i < len(yearly_stars) and yearly_stars[i] else "—"
                     label = f"**{palace_name}（流年命宫）**" if i == yearly.get("index") else palace_name
                     liunian_rows.append(f"| {label} | {branch} | {star_text} |")
                 st.markdown("\n".join(liunian_rows))
+                if yearly_names:
+                    liunian_sel = st.selectbox(
+                        "流年宫位交互（选择宫位看三方四正）",
+                        yearly_names,
+                        key="ziwei_liunian_palace_sel",
+                    )
+                    sel_idx = yearly_names.index(liunian_sel)
+                    sel_branch = yearly_branches.get(sel_idx)
+                    if sel_branch:
+                        opp_branch, tri_branches = trine_opposite(sel_branch)
+
+                        def _liunian_name_for_branch(branch):
+                            for idx, br in yearly_branches.items():
+                                if br == branch:
+                                    return yearly_names[idx]
+                            return ""
+
+                        related = [(sel_branch, liunian_sel)]
+                        related += [
+                            (b, _liunian_name_for_branch(b))
+                            for b in ([opp_branch] + tri_branches)
+                            if b
+                        ]
+                        st.markdown("**流年三方四正**（流年地支定位，附本命主星供对照）")
+                        for _branch, _name in related:
+                            _star_text = "—"
+                            if _name in yearly_names:
+                                _name_idx = yearly_names.index(_name)
+                                if _name_idx < len(yearly_stars) and yearly_stars[_name_idx]:
+                                    _star_text = "、".join(yearly_stars[_name_idx])
+                            _natal_p = palace_by_branch(ziwei_result, _branch)
+                            _natal_text = "；".join(_palace_star_lines(_natal_p)) if _natal_p else "—"
+                            st.markdown(
+                                f"- **{_name or _branch}（{_branch}）**：流耀 {_star_text}；本命 {_natal_text}"
+                            )
 
         if decadal_list:
             st.markdown('<div class="mystic-card" style="margin-top:12px;"><h4>大限流转（点击卡片聚焦宫位）</h4>', unsafe_allow_html=True)
