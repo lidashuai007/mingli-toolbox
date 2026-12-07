@@ -379,6 +379,24 @@ class TestStreamlitRegression(unittest.TestCase):
         html_values = [h.value for h in at.html]
         self.assertTrue(any("复制本章引用" in v for v in html_values))
 
+    def test_classics_school_filter(self):
+        at = self._fresh_app()
+        at.session_state["active_module"] = "📜 古书合参"
+        at.session_state["classics_query"] = "黄道"
+        at.session_state["classic_school_filter"] = "择日"
+        at.run()
+        self.assertEqual(len(at.exception), 0)
+        school_select = at.get_by_key("classic_school_filter")
+        self.assertIsNotNone(school_select)
+        self.assertIn("择日", school_select.options)
+        submit_buttons = [b for b in at.button if b.label == "🔍 搜索 / 确认"]
+        submit_buttons[0].click()
+        at.run()
+        self.assertEqual(len(at.exception), 0)
+        last = at.session_state.get("classics_last_result") or {}
+        self.assertIn("協紀辨方書", last.get("books") or [])
+        self.assertNotIn("三命通會", last.get("books") or [])
+
     def test_ai_grounding_block_present(self):
         self._activate("🀄 八字排盘")
         self.at.session_state["bazi_ai_messages"] = [

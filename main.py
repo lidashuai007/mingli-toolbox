@@ -5266,6 +5266,7 @@ if active_module == "📜 古书合参":
     if not classic_books:
         st.info("古籍库为空，可运行 `python build_classics.py` 抓取入库。")
     else:
+        classic_schools = db.list_classic_schools()
         classic_total = db.count("classics")
         classic_c1, classic_c2 = st.columns(2)
         classic_c1.metric("收录典籍", f"{len(classic_books)} 部")
@@ -5292,11 +5293,18 @@ if active_module == "📜 古书合参":
                 ["全部"] + classic_books,
                 key="classic_book_filter",
             )
+            classic_school_filter = st.selectbox(
+                "按流派筛选（可选）",
+                ["全部"] + classic_schools,
+                key="classic_school_filter",
+            )
             submitted = st.form_submit_button("🔍 搜索 / 确认", width="stretch", type="primary")
         if submitted and query:
             hits = db.search_classics(query, context_chars=80)
             if classic_book_filter != "全部":
                 hits = [h for h in hits if h.get("book") == classic_book_filter]
+            if classic_school_filter != "全部":
+                hits = [h for h in hits if (h.get("school") or "") == classic_school_filter]
             if not hits:
                 st.warning("未在所选典籍中检索到该关键词，可换用更短、更通用的词或选择全部典籍。")
                 st.session_state["classics_last_result"] = {

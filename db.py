@@ -676,6 +676,16 @@ def list_classic_books():
     return books
 
 
+def list_classic_schools():
+    """返回古书库中已标注的流派列表（去重、按名称排序）。"""
+    conn = get_conn()
+    rows = conn.execute(
+        "SELECT DISTINCT school FROM classics WHERE school IS NOT NULL AND school != '' ORDER BY school"
+    ).fetchall()
+    conn.close()
+    return [row["school"] for row in rows]
+
+
 def _school_weight_row(school):
     return {"school": school, "hits": 0, "total": 0, "weight": 1.0}
 
