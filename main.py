@@ -3149,6 +3149,38 @@ if active_module == "🏠 首页总览":
     _home_m3.metric("命例档案", f"{_home_profiles} 条")
     _home_m4.metric("本地 AI", "已连接" if _home_ai_ready else "未连接")
 
+    _home_fortune = daily_fortune.daily_fortune()
+    _home_fov = _home_fortune["overview"]
+    _home_best = max(_home_fortune["animals"], key=lambda a: a["score"])
+    _home_worst = min(_home_fortune["animals"], key=lambda a: a["score"])
+    st.markdown("#### 🌅 今日运势")
+    _home_fortune_col, _home_fortune_btn_col = st.columns([3, 1])
+    with _home_fortune_col:
+        st.markdown(
+            f"""
+            <div class="mystic-card" style="margin:4px 0;">
+              <div style="color:#3a2f22;font-weight:700;">{_home_fov['date']}　{_home_fov['lunar']}</div>
+              <div style="margin-top:6px;color:#6b5d3f;line-height:1.9;">
+                <span class="chip">日柱 {_home_fov['day_gz']}</span>
+                <span class="chip">日生肖 {_home_fov['day_animal']}</span>
+                <span class="chip">宜 {'、'.join(_home_fov['yi'][:3]) or '无'}</span>
+                <span class="chip" style="border-color:rgba(176,58,46,.35);color:#a04a1f;">忌 {'、'.join(_home_fov['ji'][:3]) or '无'}</span>
+              </div>
+              <div style="margin-top:8px;color:#5c5240;font-size:13px;line-height:1.8;">
+                今日较旺：<b>{_home_best['animal']}（{_home_best['rating']}）</b> ·
+                今日需谨慎：<b>{_home_worst['animal']}（{_home_worst['rating']}）</b>
+              </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+    with _home_fortune_btn_col:
+        st.write("")
+        if st.button("🌅 查看全部", key="home_daily_fortune", width="stretch"):
+            st.session_state["active_module"] = "🌅 每日运势"
+            st.session_state["_nav_seg"] = "🌅 每日运势"
+            st.rerun()
+
     _home_modules = [m for m in MODULES if m["label"] != "🏠 首页总览"]
     _home_cols = st.columns(3)
     for _idx, _m in enumerate(_home_modules):
@@ -3314,6 +3346,29 @@ if active_module == "🌅 每日运势":
                 """,
                 unsafe_allow_html=True,
             )
+
+    save_df_col, _ = st.columns([1, 2])
+    if save_df_col.button("💾 保存此日运势为命例", width="stretch", key="daily_fortune_save"):
+        try:
+            df_payload = {
+                "schema_version": SCHEMA_VERSION,
+                "engine_version": ENGINE_VERSION,
+                "module": "每日运势",
+                "date": ov["date"],
+                "overview": ov,
+                "animals": fortune["animals"],
+            }
+            df_hid = db.save_history(
+                "每日运势",
+                df_payload,
+                name=f"每日运势 {ov['date']}",
+                category="每日运势",
+                note=f"{ov['lunar']} · 日柱 {ov['day_gz']} · 日生肖 {ov['day_animal']}",
+                tags=["每日运势", ov["day_gz"]],
+            )
+            st.success(f"已保存为命例 #{df_hid}，可在「📁 命例档案」页检索、归档或导出。")
+        except Exception as exc:  # noqa: BLE001
+            st.error(f"保存失败：{exc}")
 
 
 # ---------------------------------------------------------------------------
@@ -5392,6 +5447,10 @@ if active_module == "📋 综合报告":
         st.markdown(f"- 引擎版本：{ENGINE_VERSION}")
         st.markdown(f"- 数据结构版本：{SCHEMA_VERSION}")
         st.markdown(f"- 生成时间：{generated_at}")
+        _rep_ai_status = selected_model_status()
+        st.markdown(
+            f"- 本地 AI：{'已连接（' + _rep_ai_status['local_model'] + '）' if _rep_ai_status['ollama_connected'] else '未连接（Ollama 未运行）'}"
+        )
         for m in ("八字", "紫微", "生肖", "姓名", "周易", "流派合参"):
             st.markdown(f"- {m}：{'已计算' if modules.get(m) else '未计算'}")
     if citation_blocks:

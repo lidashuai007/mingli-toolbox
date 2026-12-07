@@ -60,6 +60,14 @@ class TestStreamlitRegression(unittest.TestCase):
         self.assertTrue(any("节气" in v for v in markdown_values))
         self.assertTrue(any("今日农历" in v for v in markdown_values))
 
+    def test_home_daily_fortune_card(self):
+        self._activate("🏠 首页总览")
+        self.assertEqual(len(self.at.exception), 0)
+        markdown_values = [m.value for m in self.at.markdown]
+        self.assertTrue(any("今日运势" in v for v in markdown_values))
+        self.assertTrue(any("日柱" in v for v in markdown_values))
+        self.assertIsNotNone(self.at.get_by_key("home_daily_fortune"))
+
     def test_wuxing_radar_rendered(self):
         self._activate("🀄 八字排盘")
         markdown_values = [m.value for m in self.at.markdown]
@@ -159,6 +167,22 @@ class TestStreamlitRegression(unittest.TestCase):
         self.assertTrue(any("十二生肖" in v for v in markdown_values))
         self.assertTrue(any("今日黄历宜忌" in v for v in markdown_values))
         self.assertTrue(any("日柱" in v for v in markdown_values))
+
+    def test_daily_fortune_save_to_profile(self):
+        db.init_db()
+        at = self._fresh_app()
+        at.session_state["active_module"] = "🌅 每日运势"
+        at.run()
+        self.assertEqual(len(at.exception), 0)
+        save_btn = at.get_by_key("daily_fortune_save")
+        self.assertIsNotNone(save_btn)
+        save_btn.click()
+        at.run()
+        self.assertEqual(len(at.exception), 0)
+        row = db.list_history(limit=1)[0]
+        self.assertEqual(row["module"], "每日运势")
+        self.assertEqual(row["category"], "每日运势")
+        db.delete_history(row["id"])
 
     def test_liunian_table_has_detailed_plain_text(self):
         self._activate("🀄 八字排盘")
