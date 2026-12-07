@@ -115,7 +115,14 @@ class TestStreamlitRegression(unittest.TestCase):
         self.assertEqual(len(at.exception), 0)
         markdown_values = [m.value for m in at.markdown]
         joined = "\n".join(markdown_values)
-        for expected in ("流年逐年详批", "三才五格", "流派合参", "周易", "二十八宿值日"):
+        for expected in (
+            "流年逐年详批",
+            "三才五格",
+            "流派合参",
+            "周易",
+            "二十八宿值日",
+            "流年三方四正",
+        ):
             self.assertIn(expected, joined)
         expander_labels = {e.label for e in at.expander}
         self.assertIn("📍 引用原文定位", expander_labels)

@@ -5,7 +5,13 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from ziwei_analysis import decadal_plain, format_sihua, yearly_plain, yearly_palace_branches
+from ziwei_analysis import (
+    decadal_plain,
+    format_sihua,
+    yearly_plain,
+    yearly_palace_branches,
+    yearly_trine_summary_lines,
+)
 
 
 class TestZiweiAnalysis(unittest.TestCase):
@@ -75,6 +81,25 @@ class TestZiweiAnalysis(unittest.TestCase):
         self.assertEqual(branches[0], "寅")
         self.assertEqual(branches[3], "巳")
         self.assertEqual(branches[11], "丑")
+
+    def test_yearly_trine_summary_lines(self):
+        result = {
+            "yearly": {
+                "palaceNames": [
+                    "财帛", "子女", "夫妻", "兄弟", "命宫", "父母",
+                    "福德", "田宅", "官禄", "仆役", "迁移", "疾厄",
+                ],
+                "index": 4,
+                "earthlyBranch": "午",
+                "stars": [["流禄"], [], [], [], ["流羊"], [], [], [], [], [], [], []],
+            }
+        }
+        lines = yearly_trine_summary_lines(result)
+        self.assertTrue(lines[0].startswith("- 流年三方四正（命宫·午）"))
+        joined = "\n".join(lines)
+        self.assertIn("命宫（午）：流耀 流羊", joined)
+        self.assertIn("迁移（子）", joined)
+        self.assertIn("财帛（寅）", joined)
 
 
 if __name__ == "__main__":

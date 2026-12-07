@@ -2935,6 +2935,7 @@ def _ensure_full_report_data():
         ziwei_lines.append(
             f"- 流年盘：{ziwei_analysis.yearly_plain(ziwei_result, target_year, liunian_age)}"
         )
+        ziwei_lines.extend(ziwei_analysis.yearly_trine_summary_lines(ziwei_result))
 
     animal = ZHI_ANIMAL[year_zhi]
     sx_zhi = SHENGXIAO[animal][0]
