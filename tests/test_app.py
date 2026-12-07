@@ -7,6 +7,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from streamlit.testing.v1 import AppTest
 
+import db
+
 
 class TestStreamlitRegression(unittest.TestCase):
     @classmethod
@@ -40,17 +42,17 @@ class TestStreamlitRegression(unittest.TestCase):
     def test_no_exceptions(self):
         self.assertEqual(len(self.at.exception), 0)
 
-    def test_ten_modules(self):
+    def test_eleven_modules(self):
         segs = self.at.segmented_control
         self.assertEqual(len(segs), 1)
-        self.assertEqual(len(segs[0].options), 10)
+        self.assertEqual(len(segs[0].options), 11)
 
     def test_home_dashboard_present(self):
         self._activate("🏠 首页总览")
         markdown_values = [m.value for m in self.at.markdown]
         self.assertTrue(any("首页总览" in v for v in markdown_values))
         home_btns = [b for b in self.at.button if str(b.key).startswith("home_module_")]
-        self.assertEqual(len(home_btns), 9)
+        self.assertEqual(len(home_btns), 10)
 
     def test_home_hero_has_cultural_greeting(self):
         self._activate("🏠 首页总览")
@@ -104,8 +106,11 @@ class TestStreamlitRegression(unittest.TestCase):
         self.assertEqual(len(at.exception), 0)
         markdown_values = [m.value for m in at.markdown]
         joined = "\n".join(markdown_values)
-        for expected in ("流年逐年详批", "三才五格", "流派合参", "引用原文定位", "周易"):
+        for expected in ("流年逐年详批", "三才五格", "流派合参", "周易"):
             self.assertIn(expected, joined)
+        expander_labels = {e.label for e in at.expander}
+        self.assertIn("📍 引用原文定位", expander_labels)
+        self.assertTrue(any(label.startswith("报告·") for label in expander_labels))
 
     def test_report_zhouyi_without_gua_has_prompt(self):
         at = self._fresh_report_app()
@@ -124,6 +129,36 @@ class TestStreamlitRegression(unittest.TestCase):
         markdown_values = [m.value for m in at.markdown]
         self.assertTrue(any("本卦 / 之卦" in v for v in markdown_values))
         self.assertFalse(any("未起卦" in v for v in markdown_values))
+
+    def test_report_save_to_profile(self):
+        db.init_db()
+        at = self._fresh_report_app()
+        self.assertEqual(len(at.exception), 0)
+        save_btn = at.get_by_key("report_save_profile")
+        self.assertIsNotNone(save_btn)
+        save_btn.click()
+        at.run()
+        self.assertEqual(len(at.exception), 0)
+        row = db.list_history(limit=1)[0]
+        self.assertEqual(row["module"], "综合报告")
+        self.assertEqual(row["category"], "综合报告")
+        self.assertIn("综合报告", db.list_history_tags())
+        db.delete_history(row["id"])
+
+    def test_report_html_export_control_present(self):
+        at = self._fresh_report_app()
+        self.assertEqual(len(at.exception), 0)
+        labels = {d.label for d in at.download_button}
+        self.assertIn("⬇ 下载 HTML", labels)
+        self.assertIsNotNone(at.get_by_key("report_save_profile"))
+
+    def test_daily_fortune_page_present(self):
+        self._activate("🌅 每日运势")
+        self.assertEqual(len(self.at.exception), 0)
+        markdown_values = [m.value for m in self.at.markdown]
+        self.assertTrue(any("十二生肖" in v for v in markdown_values))
+        self.assertTrue(any("今日黄历宜忌" in v for v in markdown_values))
+        self.assertTrue(any("日柱" in v for v in markdown_values))
 
     def test_liunian_table_has_detailed_plain_text(self):
         self._activate("🀄 八字排盘")

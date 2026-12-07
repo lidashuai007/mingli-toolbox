@@ -3,7 +3,7 @@
 ## 项目定位
 
 本地离线命理工具箱：八字排盘、周易占卜、紫微斗数、生肖命理、姓名命理、古书合参、
-流派合参、命例档案、综合报告，共九个页签。UI 用 Streamlit，默认浅色宣纸主题。
+流派合参、每日运势、命例档案、综合报告，共十一个页签。UI 用 Streamlit，默认浅色宣纸主题。
 
 ## 唯一主入口
 
@@ -28,6 +28,7 @@ python -m streamlit run main.py --server.address 127.0.0.1 --server.port 8505
 - `expand_name_dict.py`：重新生成姓名汉字字典扩展表的脚本。
 - `ai_layer.py`：Ollama / 联网备用 AI；缓存键含输入、模型、提示词版本、引擎版本、重生成序号。
 - `schools.py`：八字五派合参与权重投票。
+- `daily_fortune.py`：每日黄历宜忌与十二生肖逐日运势（纯本地规则，无 AI/联网）。
 - `name_rules.py` / `name_phonetic.py`：姓名拆字、复姓、三才五格、音律、改名候选。
 - 姓名笔画：`data_kb.KANGXI_STROKES` 合并 `kangxi_strokes_data.py` 的 63,696 字
   全量表与 `name_dict_data.py` 的 20,794 字姓名学康熙笔画，姓名学字典值优先。

@@ -80,6 +80,7 @@ import prefs
 import bazi_export
 import classics_export
 import culture_ui
+import daily_fortune
 from version import ENGINE_VERSION, SCHEMA_VERSION
 from name_rules import (
     WUGE_LUCK_MEANING,
@@ -2716,6 +2717,7 @@ MODULES = [
     {"label": "📛 姓名命理", "desc": "拆字、三才五格、康熙笔画与改名候选。"},
     {"label": "📜 古书合参", "desc": "多部古籍原文检索与出处引用。"},
     {"label": "⚖️ 流派合参", "desc": "八字五派同盘合参与重合投票。"},
+    {"label": "🌅 每日运势", "desc": "今日黄历宜忌与十二生肖逐日运势。"},
     {"label": "📁 命例档案", "desc": "命例保存、搜索、编辑、归档与一键载入。"},
     {"label": "📋 综合报告", "desc": "各模块结果合成可导出的 Markdown 报告。"},
 ]
@@ -3223,6 +3225,95 @@ if active_module == "🏠 首页总览":
         st.write("由本地古籍库按关键词或流派检索原文，仅供佐证研读；「命中最多」只表示本库收录量，不等于该流派结论更强。")
     with st.expander("❓ 我的数据会上传吗？"):
         st.write("默认全部在本机完成。只有手动开启「允许联网 AI 备用」且本地模型不可用时，才会调用远程接口并发送命盘数据。")
+
+
+# ---------------------------------------------------------------------------
+# 每日运势
+# ---------------------------------------------------------------------------
+
+if active_module == "🌅 每日运势":
+    st.subheader("🌅 每日运势")
+    st.caption("今日黄历宜忌与十二生肖逐日运势，全部由本地规则生成，仅供传统文化参考。")
+
+    pick_col, _ = st.columns([1, 2])
+    with pick_col:
+        df_date = st.date_input("选择日期", value=datetime.date.today(), key="daily_fortune_date")
+    fortune = daily_fortune.daily_fortune(df_date)
+    ov = fortune["overview"]
+
+    rating_colors = {
+        "大吉": "#2f7d63", "吉": "#4c9a72", "平": "#8a7b63",
+        "平偏阻": "#c98a2b", "小凶": "#c0523d", "凶": "#b03a2e",
+    }
+
+    def _fortune_chip(label):
+        color = rating_colors.get(label, "#8a7b63")
+        return (
+            f'<span style="display:inline-block;color:{color};border:1px solid {color};'
+            f'border-radius:999px;padding:2px 12px;font-size:12px;font-weight:700;">{label}</span>'
+        )
+
+    st.markdown(
+        f"""
+        <div class="mystic-card" style="margin-top:6px;">
+          <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:baseline;">
+            <span style="font-size:22px;font-weight:700;color:#3a2f22;">{ov['date']}</span>
+            <span style="color:#8a7b63;">{ov['week']}</span>
+            <span style="color:#b03a2e;font-weight:700;">{ov['lunar']}</span>
+          </div>
+          <div style="margin-top:8px;color:#6b5d3f;line-height:1.9;">
+            <span class="chip">年柱 {ov['year_gz']}</span>
+            <span class="chip">月柱 {ov['month_gz']}</span>
+            <span class="chip">日柱 {ov['day_gz']}</span>
+            <span class="chip">日生肖 {ov['day_animal']}</span>
+            <span class="chip">节气 {ov['jieqi']}</span>
+          </div>
+          <div style="margin-top:6px;color:#5c5240;font-size:13px;line-height:1.9;">
+            日干五行 <b>{ov['day_gan_wx']}</b> · 日支五行 <b>{ov['day_zhi_wx']}</b> ·
+            今日幸运：颜色 {ov['lucky'].get('颜色','—')} · 数字 {ov['lucky'].get('数字','—')} · 方位 {ov['lucky'].get('方位','—')}
+          </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    yi_chips = "".join(f'<span class="chip">{x}</span>' for x in ov["yi"]) or '<span class="chip">无</span>'
+    ji_chips = "".join(f'<span class="chip" style="border-color:rgba(176,58,46,.35);color:#a04a1f;">{x}</span>' for x in ov["ji"]) or '<span class="chip">无</span>'
+    st.markdown("#### 📜 今日黄历宜忌")
+    st.markdown(
+        f"""
+        <div class="mystic-card">
+          <p style="margin:0 0 4px;color:#2f7d63;font-weight:700;">宜</p>
+          <div>{yi_chips}</div>
+          <p style="margin:12px 0 4px;color:#b03a2e;font-weight:700;">忌</p>
+          <div>{ji_chips}</div>
+          <p style="margin:12px 0 4px;color:#8a6d1f;font-weight:700;">吉神 · 凶煞</p>
+          <div style="color:#6b5d3f;line-height:1.9;">
+            <span>吉神：{'、'.join(ov['jishen']) or '无'}</span><br/>
+            <span>凶煞：{'、'.join(ov['xiongsha']) or '无'}</span>
+          </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    st.markdown("#### 🐾 十二生肖 · 今日运势")
+    st.caption("按「日支 vs 生肖支」的六合、三合、相冲、相刑、相害、相破关系推算；大吉 / 凶为逐日参考，不构成决策建议。")
+    animal_cols = st.columns(3)
+    for idx, item in enumerate(fortune["animals"]):
+        color = rating_colors.get(item["rating"], "#8a7b63")
+        with animal_cols[idx % 3]:
+            st.markdown(
+                f"""
+                <div class="mystic-card" style="margin:4px 0;text-align:center;border-top:3px solid {color};">
+                  <div style="font-size:16px;font-weight:700;color:#3a2f22;">{item['animal']} <span style="color:#8a7b63;font-weight:400;font-size:12px;">{item['element']}</span></div>
+                  <div style="margin:6px 0;">{_fortune_chip(item['rating'])}</div>
+                  <div style="color:#5c5240;font-size:12px;line-height:1.7;min-height:34px;">{item['advice']}</div>
+                  <div style="margin-top:6px;color:#8a6d1f;font-size:11px;">{item['lucky']}</div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
 
 
 # ---------------------------------------------------------------------------
@@ -5282,7 +5373,27 @@ if active_module == "📋 综合报告":
         for m in ("八字", "紫微", "生肖", "姓名", "周易", "流派合参")
     )
     st.markdown(status_badges)
-    st.markdown(report_md)
+    with st.expander("一、输入参数", expanded=True):
+        for label, value in inputs:
+            st.markdown(f"- **{label}**：{value}")
+    report_module_specs = [
+        ("八字", "二、八字", bazi_lines),
+        ("紫微", "三、紫微斗数", ziwei_lines),
+        ("生肖", "四、生肖命理", shengxiao_lines),
+        ("姓名", "五、姓名命理", name_lines),
+        ("周易", "六、周易占卜", zhouyi_lines),
+        ("流派合参", "七、八字五派合参", schools_lines),
+    ]
+    for key, title, lines in report_module_specs:
+        body = "\n".join(lines) if lines else "未计算"
+        with st.expander(title, expanded=(key == "八字")):
+            st.markdown(body)
+    with st.expander("八、元信息", expanded=False):
+        st.markdown(f"- 引擎版本：{ENGINE_VERSION}")
+        st.markdown(f"- 数据结构版本：{SCHEMA_VERSION}")
+        st.markdown(f"- 生成时间：{generated_at}")
+        for m in ("八字", "紫微", "生肖", "姓名", "周易", "流派合参"):
+            st.markdown(f"- {m}：{'已计算' if modules.get(m) else '未计算'}")
     if citation_blocks:
         with st.expander("📍 引用原文定位", expanded=False):
             st.caption(
@@ -5352,6 +5463,55 @@ if active_module == "📋 综合报告":
             mime="image/png",
             width="stretch",
         )
+
+    st.markdown("#### 🌐 导出 HTML 版")
+    st.caption("生成与报告同内容的离线自包含 HTML，双击即可在浏览器查看，也可另存为 PDF。")
+    html_dl_col, html_exp_col = st.columns([1, 1])
+    html_name = report_utils.report_html_filename(rep_name_raw, generated_stamp, report_variant)
+    html_dl_col.download_button(
+        "⬇ 下载 HTML",
+        data=report_html,
+        file_name=html_name,
+        mime="text/html",
+        width="stretch",
+    )
+    if html_exp_col.button("📥 导出 HTML 到 exports/", width="stretch"):
+        try:
+            html_path = report_utils.export_report_html(
+                report_html, name=rep_name_raw, generated_at=generated_stamp, variant=report_variant
+            )
+            st.success(f"已导出：{html_path}")
+        except Exception as exc:  # noqa: BLE001
+            st.error(f"导出失败：{exc}")
+
+    st.markdown("#### 🗂 保存到命例档案")
+    st.caption("把当前完整报告（输入参数 + 六模块规则明细 + 古籍引用 + AI 对话）存为一条可检索命例，便于日后回看与对比。")
+    save_col, _ = st.columns([1, 2])
+    if save_col.button("💾 保存报告为命例", width="stretch", type="secondary", key="report_save_profile"):
+        try:
+            report_payload = {
+                "schema_version": SCHEMA_VERSION,
+                "engine_version": ENGINE_VERSION,
+                "module": "综合报告",
+                "姓名": rep_name_raw,
+                "inputs": {label: value for label, value in inputs},
+                "rules": snapshot["rules"],
+                "citations": citation_lines,
+                "modules": modules,
+                "generated_at": generated_at,
+                "report_markdown": report_md,
+            }
+            report_hid = db.save_history(
+                "综合报告",
+                report_payload,
+                name=rep_name_raw or None,
+                category="综合报告",
+                note=f"{generated_at} · {report_variant}",
+                tags=["综合报告", report_variant],
+            )
+            st.success(f"已保存为命例 #{report_hid}，可在「📁 命例档案」页检索、归档或导出。")
+        except Exception as exc:  # noqa: BLE001
+            st.error(f"保存失败：{exc}")
 
     with st.expander("📄 高级：Markdown 导出", expanded=False):
         st.caption("下面是即将导出/下载的原始 Markdown 文本，可先核对内容。")

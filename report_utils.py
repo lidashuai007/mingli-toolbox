@@ -328,6 +328,21 @@ def export_report_markdown(markdown, name="", generated_at="", variant=""):
     return path
 
 
+def report_html_filename(name="", generated_at="", variant=""):
+    """生成与 Markdown 同名的 .html 文件名，方便同一次会话导出的文件成对。"""
+    return report_filename(name, generated_at, variant).replace(".md", ".html")
+
+
+def export_report_html(html, name="", generated_at="", variant=""):
+    """把自包含 HTML 写入 exports/，返回写入后的文件绝对路径。"""
+    os.makedirs(EXPORT_DIR, exist_ok=True)
+    filename = report_html_filename(name, generated_at, variant)
+    path = os.path.join(EXPORT_DIR, filename)
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(html)
+    return path
+
+
 def _html_escape(text):
     return (
         str(text or "")

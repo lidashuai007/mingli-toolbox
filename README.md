@@ -53,8 +53,9 @@ flowchart LR
 6. 姓名命理
 7. 古书合参
 8. 流派合参
-9. 命例档案
-10. 综合报告
+9. 每日运势
+10. 命例档案
+11. 综合报告
 
 首页总览除模块入口外，还展示古籍库的典籍数、原文条数与按流派分布统计。
 
@@ -65,6 +66,7 @@ flowchart LR
 - `ai_layer.py` — AI 调用与缓存层（Ollama / 备用接口）。
 - `ziwei_render.py` — 紫微盘 HTML/CSS 渲染与导出。
 - `report_utils.py` — 综合报告 Markdown 生成与导出。
+- `daily_fortune.py` — 每日黄历宜忌与十二生肖逐日运势（纯本地规则）。
 - `version.py` — 引擎版本与数据库结构版本。
 - `data_kb.py` — 规则知识库与常量。
 - `t2s_map.py` — 古籍检索用的受限繁→简映射表。

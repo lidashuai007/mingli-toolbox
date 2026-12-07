@@ -161,6 +161,26 @@ class TestReportExport(unittest.TestCase):
         self.assertIn("简洁版", report_utils.report_filename("测试", "20261206_030000", "简洁版"))
         self.assertIn("完整版", report_utils.report_filename("", "20261206_030000", "完整版"))
 
+    def test_html_filename_matches_markdown(self):
+        md_name = report_utils.report_filename("测试", "20261206_030000", "完整版")
+        html_name = report_utils.report_html_filename("测试", "20261206_030000", "完整版")
+        self.assertTrue(html_name.endswith(".html"))
+        self.assertEqual(md_name.replace(".md", ".html"), html_name)
+
+    def test_export_html_creates_standalone_file(self):
+        html = report_utils.build_report_html({
+            "inputs": [("姓名", "测试")],
+            "rules": {},
+            "ai": {},
+            "modules": {},
+        })
+        path = report_utils.export_report_html(html, "测试", "20261206_030000", "完整版")
+        self.assertTrue(os.path.exists(path))
+        with open(path, "r", encoding="utf-8") as fh:
+            content = fh.read()
+        self.assertIn("<!doctype html>", content)
+        self.assertIn("命理工具箱 · 综合报告", content)
+
 
 if __name__ == "__main__":
     unittest.main()

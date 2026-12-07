@@ -1,0 +1,48 @@
+# -*- coding: utf-8 -*-
+import datetime
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+import daily_fortune
+
+
+class TestDailyFortune(unittest.TestCase):
+    def test_relation_liuhe(self):
+        names = [n for n, _ in daily_fortune.relation_to_day("戌", "卯")]
+        self.assertIn("六合", names)
+        self.assertNotIn("相冲", names)
+
+    def test_relation_chong(self):
+        names = [n for n, _ in daily_fortune.relation_to_day("酉", "卯")]
+        self.assertIn("相冲", names)
+
+    def test_relation_sanhe(self):
+        names = [n for n, _ in daily_fortune.relation_to_day("卯", "卯")]
+        self.assertIn("三合", names)
+
+    def test_animal_daily_rating(self):
+        self.assertEqual(daily_fortune.animal_daily("狗", "卯")["rating"], "大吉")
+        self.assertEqual(daily_fortune.animal_daily("鸡", "卯")["rating"], "凶")
+        self.assertEqual(daily_fortune.animal_daily("兔", "卯")["rating"], "吉")
+
+    def test_daily_fortune_has_twelve_animals(self):
+        result = daily_fortune.daily_fortune()
+        self.assertEqual(len(result["animals"]), 12)
+        self.assertEqual(
+            [a["animal"] for a in result["animals"]],
+            ["鼠", "牛", "虎", "兔", "龙", "蛇", "马", "羊", "猴", "鸡", "狗", "猪"],
+        )
+        self.assertIn("yi", result["overview"])
+        self.assertIn("ji", result["overview"])
+        self.assertIn("day_gz", result["overview"])
+
+    def test_daily_fortune_deterministic(self):
+        d = datetime.date(2026, 12, 7)
+        self.assertEqual(daily_fortune.daily_fortune(d), daily_fortune.daily_fortune(d))
+
+
+if __name__ == "__main__":
+    unittest.main()
