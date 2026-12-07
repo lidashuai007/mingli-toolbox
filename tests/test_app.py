@@ -8,6 +8,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from streamlit.testing.v1 import AppTest
 
 import db
+import daily_fortune
 
 
 class TestStreamlitRegression(unittest.TestCase):
@@ -194,6 +195,35 @@ class TestStreamlitRegression(unittest.TestCase):
         self.assertEqual(row["module"], "每日运势")
         self.assertEqual(row["category"], "每日运势")
         db.delete_history(row["id"])
+
+    def test_profile_daily_fortune_preview(self):
+        db.init_db()
+        fortune = daily_fortune.daily_fortune()
+        hid = db.save_history(
+            "每日运势",
+            {
+                "schema_version": 1,
+                "engine_version": "0.1.0",
+                "module": "每日运势",
+                "date": fortune["overview"]["date"],
+                "overview": fortune["overview"],
+                "animals": fortune["animals"],
+            },
+            name="每日运势 测试",
+            category="每日运势",
+            note="回归",
+            tags=["每日运势"],
+        )
+        try:
+            at = self._fresh_app()
+            at.session_state["active_module"] = "📁 命例档案"
+            at.run()
+            self.assertEqual(len(at.exception), 0)
+            markdown_values = [m.value for m in at.markdown]
+            self.assertTrue(any("运势快照" in v for v in markdown_values))
+            self.assertTrue(any("日柱" in v for v in markdown_values))
+        finally:
+            db.delete_history(hid)
 
     def test_liunian_table_has_detailed_plain_text(self):
         self._activate("🀄 八字排盘")

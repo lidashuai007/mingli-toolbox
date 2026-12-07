@@ -3653,6 +3653,25 @@ if active_module == "📁 命例档案":
                 if legacy_record:
                     st.caption("旧版本记录，部分字段不可用")
                 with st.expander("详情 / 编辑"):
+                    if row["module"] == "每日运势":
+                        _df_ov = payload.get("overview") or {}
+                        _df_animals = payload.get("animals") or []
+                        if _df_ov or _df_animals:
+                            st.markdown("**📅 运势快照**")
+                            if _df_ov:
+                                _df_yi = "、".join(_df_ov.get("yi") or []) or "无"
+                                _df_ji = "、".join(_df_ov.get("ji") or []) or "无"
+                                st.markdown(
+                                    f"{_df_ov.get('date', '')}　{_df_ov.get('lunar', '')}　"
+                                    f"日柱 {_df_ov.get('day_gz', '')} · 日生肖 {_df_ov.get('day_animal', '')}"
+                                )
+                                st.markdown(f"宜：{_df_yi}　·　忌：{_df_ji}")
+                            if _df_animals:
+                                _df_chips = " ".join(
+                                    f"`{a.get('animal', '')}{a.get('rating', '')}`"
+                                    for a in _df_animals
+                                )
+                                st.markdown(_df_chips)
                     st.code(json.dumps(payload, ensure_ascii=False, indent=2), language="json")
                     e1, e2, e3 = st.columns(3)
                     new_name = e1.text_input("姓名", value=row["name"] or "", key=f"prof_name_{row['id']}")
