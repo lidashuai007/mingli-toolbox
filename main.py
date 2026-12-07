@@ -4438,6 +4438,7 @@ if active_module == "🌀 紫微斗数":
                 selected_branch=(sel_p or {}).get("earthlyBranch"),
                 decadal_branch=decadal_branch,
                 mutagen_highlight=mutagen_highlight,
+                yearly_selected_name=st.session_state.get("ziwei_liunian_palace_sel"),
             ),
             file_name="紫微命盘.html",
             mime="text/html",

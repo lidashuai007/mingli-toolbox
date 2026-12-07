@@ -3,7 +3,7 @@
 """紫微斗数命盘 HTML/CSS 渲染（纯字符串生成，不依赖 Streamlit）。"""
 
 from data_kb import GROUP_OF_ZHI, ZHI_CHONG
-from ziwei_analysis import decadal_plain
+from ziwei_analysis import decadal_plain, yearly_palace_branches
 
 
 ZBRANCH = {
@@ -202,7 +202,80 @@ def ziwei_yearly_html(result):
     )
 
 
-def ziwei_export_html(result, selected_branch=None, decadal_branch=None, mutagen_highlight=False):
+def ziwei_yearly_trine_html(result, selected_palace_name=None):
+    """生成流年宫位三方四正表（流耀 + 本命星曜对照）。"""
+    yearly = result.get("yearly") or {}
+    palace_names = yearly.get("palaceNames") or []
+    if not palace_names:
+        return ""
+    branches = yearly_palace_branches(result)
+    stars = yearly.get("stars") or []
+    index = yearly.get("index")
+    if selected_palace_name in palace_names:
+        sel_idx = palace_names.index(selected_palace_name)
+    elif isinstance(index, int) and 0 <= index < len(palace_names):
+        sel_idx = index
+    else:
+        return ""
+    sel_branch = branches.get(sel_idx)
+    if not sel_branch:
+        return ""
+    opposite, trines = trine_opposite(sel_branch)
+
+    def _name_for(branch):
+        for idx, br in branches.items():
+            if br == branch:
+                return palace_names[idx]
+        return ""
+
+    def _natal_palace(branch):
+        for palace in result.get("palaces", []):
+            if palace.get("earthlyBranch") == branch:
+                return palace
+        return None
+
+    def _liunian_stars(idx):
+        if 0 <= idx < len(stars) and stars[idx]:
+            return "、".join(stars[idx])
+        return "—"
+
+    rows = []
+    for branch in [sel_branch, opposite] + [b for b in trines if b]:
+        name = _name_for(branch)
+        idx = palace_names.index(name) if name in palace_names else -1
+        natal = _natal_palace(branch)
+        if natal:
+            major = "".join(
+                star_pill(s["name"], s.get("mutagen") or "")
+                for s in natal.get("majorStars", [])
+            )
+            minor = " ".join(natal.get("minorStars", []))
+            adjective = " ".join(natal.get("adjectiveStars", []))
+            natal_text = f'<span class="star">{major}</span> <span class="zw-minor">{minor + (" · " + adjective if adjective else "")}</span>'
+        else:
+            natal_text = "—"
+        rows.append(
+            f"<tr><td>{name or branch}</td><td>{branch}</td>"
+            f"<td>{_liunian_stars(idx)}</td><td>{natal_text}</td></tr>"
+        )
+    return (
+        "<h2>流年三方四正</h2>"
+        f"<p>所选流年宫位：{palace_names[sel_idx]}（{sel_branch}）</p>"
+        '<table class="dec-table"><thead><tr>'
+        "<th>宫位</th><th>流年地支</th><th>流耀</th><th>本命星曜</th>"
+        "</tr></thead><tbody>"
+        + "".join(rows)
+        + "</tbody></table>"
+    )
+
+
+def ziwei_export_html(
+    result,
+    selected_branch=None,
+    decadal_branch=None,
+    mutagen_highlight=False,
+    yearly_selected_name=None,
+):
     """生成可独立打开/打印的紫微命盘 HTML，并保留当前宫位与大限高亮。"""
     decadal_rows = decadal_list_rows(result)
     if decadal_rows:
@@ -229,6 +302,7 @@ def ziwei_export_html(result, selected_branch=None, decadal_branch=None, mutagen
         decadal_html = ""
     trine_html = ziwei_trine_detail_html(result, selected_branch)
     yearly_html = ziwei_yearly_html(result)
+    yearly_trine_html = ziwei_yearly_trine_html(result, yearly_selected_name)
     highlight_note = ""
     if selected_branch or decadal_branch or mutagen_highlight:
         labels = []
@@ -272,5 +346,6 @@ h2{{color:#3a2f22;letter-spacing:2px;margin-top:28px}}
 {ziwei_html(result, selected_branch=selected_branch, show_decadal=True, decadal_branch=decadal_branch, mutagen_highlight=mutagen_highlight)}
 {trine_html}
 {yearly_html}
+{yearly_trine_html}
 {decadal_html}
 </body></html>"""
