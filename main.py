@@ -3331,8 +3331,22 @@ if active_module == "🌅 每日运势":
 
     st.markdown("#### 🐾 十二生肖 · 今日运势")
     st.caption("按「日支 vs 生肖支」的六合、三合、相冲、相刑、相害、相破关系推算；大吉 / 凶为逐日参考，不构成决策建议。")
-    animal_cols = st.columns(3)
-    for idx, item in enumerate(fortune["animals"]):
+    _benming = ZHI_ANIMAL.get(year_zhi, "")
+    _df_scope = st.radio(
+        "生肖范围",
+        ["全部生肖", f"只看本命生肖（{_benming or '未填'}）"],
+        horizontal=True,
+        key="daily_fortune_scope",
+    )
+    if _df_scope.startswith("只看本命") and _benming:
+        visible_animals = [a for a in fortune["animals"] if a["animal"] == _benming]
+    elif _df_scope.startswith("只看本命"):
+        visible_animals = []
+        st.info("请先在左侧填写出生信息，即可只看本命生肖。")
+    else:
+        visible_animals = fortune["animals"]
+    animal_cols = st.columns(1 if len(visible_animals) == 1 else 3)
+    for idx, item in enumerate(visible_animals):
         color = rating_colors.get(item["rating"], "#8a7b63")
         with animal_cols[idx % 3]:
             st.markdown(
@@ -3341,6 +3355,7 @@ if active_module == "🌅 每日运势":
                   <div style="font-size:16px;font-weight:700;color:#3a2f22;">{item['animal']} <span style="color:#8a7b63;font-weight:400;font-size:12px;">{item['element']}</span></div>
                   <div style="margin:6px 0;">{_fortune_chip(item['rating'])}</div>
                   <div style="color:#5c5240;font-size:12px;line-height:1.7;min-height:34px;">{item['advice']}</div>
+                  <div style="margin-top:4px;color:#6b5d3f;font-size:11px;line-height:1.7;">{item['relation_text']}</div>
                   <div style="margin-top:6px;color:#8a6d1f;font-size:11px;">{item['lucky']}</div>
                   <div style="margin-top:4px;color:#a89a7a;font-size:11px;">依据：{item['cite']}</div>
                 </div>

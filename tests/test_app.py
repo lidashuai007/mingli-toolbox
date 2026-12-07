@@ -170,6 +170,15 @@ class TestStreamlitRegression(unittest.TestCase):
         self.assertTrue(any("古籍佐证" in v for v in markdown_values))
         self.assertTrue(any("依据" in v for v in markdown_values))
 
+    def test_daily_fortune_filter_control(self):
+        self._activate("🌅 每日运势")
+        self.assertEqual(len(self.at.exception), 0)
+        radios = [r for r in self.at.radio if r.key == "daily_fortune_scope"]
+        self.assertEqual(len(radios), 1)
+        options = radios[0].options
+        self.assertIn("全部生肖", options)
+        self.assertTrue(any("只看本命生肖" in o for o in options))
+
     def test_daily_fortune_save_to_profile(self):
         db.init_db()
         at = self._fresh_app()
