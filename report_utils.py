@@ -7,8 +7,15 @@
 """
 
 import base64
+import io
+import math
 import os
+import re
+import subprocess
+import tempfile
 from datetime import datetime
+
+from PIL import Image
 
 import data_kb
 from ziwei_render import decadal_list_rows
@@ -292,3 +299,319 @@ def export_report_markdown(markdown, name="", generated_at="", variant=""):
     with open(path, "w", encoding="utf-8") as fh:
         fh.write(markdown)
     return path
+
+
+def _html_escape(text):
+    return (
+        str(text or "")
+        .replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace('"', "&quot;")
+        .replace("'", "&#39;")
+    )
+
+
+def _inline_md(text):
+    text = _html_escape(text or "")
+    text = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", text, flags=re.S)
+    text = re.sub(r"`([^`]+)`", r"<code>\1</code>", text)
+    return text
+
+
+def _rule_list_items(lines):
+    items = []
+    for line in lines or []:
+        text = (line or "").strip()
+        if not text:
+            continue
+        if text.startswith("- "):
+            text = text[2:]
+        items.append(f"<li>{_inline_md(text)}</li>")
+    return "".join(items)
+
+
+def _ai_message_html(messages):
+    parts = []
+    for msg in messages or []:
+        role = msg.get("role")
+        who = "你" if role == "user" else "AI"
+        stamp = msg.get("time") or msg.get("timestamp") or ""
+        stamp_html = f'<div class="ai-stamp">{_html_escape(stamp)}</div>' if stamp else ""
+        cls = "user" if role == "user" else "assistant"
+        parts.append(
+            f'<div class="ai-msg {cls}">'
+            f'<div class="ai-who">{who}</div>'
+            f'<div class="ai-body">{_inline_md(msg.get("content", ""))}</div>'
+            f'{stamp_html}'
+            f'</div>'
+        )
+    return "".join(parts)
+
+
+def build_report_html(snapshot, brief=False):
+    """把报告快照渲染成自包含 HTML，供无头浏览器转 PDF/PNG。"""
+    now = snapshot.get("generated_at") or datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    inputs = snapshot.get("inputs") or []
+    rules = snapshot.get("rules") or {}
+    ai = snapshot.get("ai") or {}
+    modules = snapshot.get("modules") or {}
+    variant = "简洁版" if brief else "完整版"
+
+    input_html = ""
+    if brief:
+        input_html = f'<p class="brief-input">{_html_escape(_brief_inputs_line(inputs))}</p>'
+    else:
+        rows = "".join(
+            f"<tr><th>{_html_escape(k)}</th><td>{_html_escape(str(v))}</td></tr>"
+            for k, v in inputs
+        )
+        input_html = f'<table class="inputs"><tbody>{rows}</tbody></table>'
+
+    rule_html = ""
+    for module, title in (("八字", "八字"), ("紫微", "紫微斗数"), ("生肖", "生肖"), ("姓名", "姓名")):
+        block = rules.get(module) or []
+        if brief:
+            block = [ln for ln in block if not (ln or "").startswith("  ")]
+        items = _rule_list_items(block)
+        if not items:
+            items = '<p class="muted">未计算</p>'
+        else:
+            items = f"<ul>{items}</ul>"
+        rule_html += (
+            f'<section class="card"><h3>{_html_escape(title)}'
+            f'<span class="tag">{RULE_TAG}</span></h3>{items}</section>'
+        )
+
+    ai_html = ""
+    has_ai = False
+    for module, title in (
+        ("八字", "八字"),
+        ("紫微", "紫微"),
+        ("姓名", "姓名"),
+        ("古书合参", "古书合参"),
+    ):
+        messages = ai.get(module) or []
+        if not messages:
+            continue
+        has_ai = True
+        ai_note = AI_DISCLAIMER.lstrip("> ").strip()
+        ai_html += (
+            f'<section class="card ai-card"><h3>{_html_escape(title)}</h3>'
+            f'<p class="disclaimer">{_html_escape(ai_note)}</p>'
+            f'{_ai_message_html(messages)}'
+            f'</section>'
+        )
+    if not has_ai:
+        ai_html = '<section class="card"><h3>AI 生成区</h3><p class="muted">未计算（本次会话尚未手动触发 AI 分析）。</p></section>'
+
+    citation_items = _rule_list_items(_citation_lines(modules)) or '<li>（暂无已计算模块）</li>'
+    citation_html = f'<section class="card"><h3>引用来源清单</h3><ul>{citation_items}</ul></section>'
+
+    module_status = "".join(
+        f'<span class="pill {'on' if ok else 'off'}">{_html_escape(m)}：{"已计算" if ok else "未计算"}</span>'
+        for m, ok in modules.items()
+    )
+    meta_html = (
+        f'<section class="card"><h3>元信息</h3>'
+        f'<p>引擎版本：{ENGINE_VERSION}　·　数据结构版本：{SCHEMA_VERSION}　·　生成时间：{_html_escape(now)}</p>'
+        f'<div class="pills">{module_status}</div>'
+        f'</section>'
+    )
+
+    html = f"""<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{_html_escape('命理工具箱 · 综合报告')}</title>
+<style>
+  :root {{
+    --paper: #faf5ea;
+    --ink: #2f2a22;
+    --cinnabar: #b03a2e;
+    --gold: #c9a227;
+    --line: rgba(176,58,46,.16);
+    --muted: #8a7b63;
+  }}
+  * {{ box-sizing: border-box; }}
+  body {{
+    margin: 0;
+    background: #f4ecdb;
+    color: var(--ink);
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "SimSun", serif;
+    line-height: 1.75;
+  }}
+  .page {{
+    max-width: 880px;
+    margin: 24px auto;
+    padding: 32px 30px 24px;
+    background:
+      radial-gradient(900px 320px at 12% -4%, rgba(184,134,11,.10), transparent 55%),
+      radial-gradient(760px 300px at 100% 0%, rgba(176,58,46,.06), transparent 55%),
+      var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    box-shadow: 0 18px 48px rgba(120,90,40,.12);
+  }}
+  header {{ text-align: center; border-bottom: 1px solid var(--line); padding-bottom: 18px; margin-bottom: 20px; }}
+  .seal {{
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 46px; height: 46px; margin-bottom: 8px;
+    writing-mode: vertical-rl; text-orientation: upright;
+    background: var(--cinnabar); color: #fff8ef; border-radius: 10px;
+    font-size: 18px; letter-spacing: 4px; font-family: "SimSun", serif;
+  }}
+  h1 {{ font-size: 26px; letter-spacing: 4px; margin: 0; color: #3a2f22; }}
+  .sub {{ color: var(--muted); font-size: 12px; letter-spacing: 1px; margin-top: 6px; }}
+  h3 {{ margin: 0 0 10px; font-size: 17px; letter-spacing: 2px; color: var(--cinnabar); }}
+  .card {{ background: #fffdf7; border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; margin: 14px 0; }}
+  .tag {{ display: inline-block; margin-left: 8px; font-size: 11px; color: #fff; background: linear-gradient(135deg,#b03a2e,#c9a227); border-radius: 20px; padding: 1px 8px; vertical-align: middle; }}
+  ul {{ margin: 0; padding-left: 20px; }}
+  li {{ margin: 4px 0; }}
+  .muted {{ color: var(--muted); }}
+  table.inputs {{ width: 100%; border-collapse: collapse; }}
+  table.inputs th, table.inputs td {{ border: 1px solid var(--line); padding: 7px 10px; text-align: left; font-size: 13px; }}
+  table.inputs th {{ background: rgba(176,58,46,.06); width: 140px; color: #6b5d3f; font-weight: 600; }}
+  .brief-input {{ color: #6b5d3f; }}
+  .disclaimer {{ color: #a04a1f; font-size: 12px; background: rgba(201,162,39,.10); border-left: 3px solid var(--gold); border-radius: 6px; padding: 6px 10px; }}
+  .ai-msg {{ margin: 10px 0; padding: 10px 12px; border-radius: 10px; }}
+  .ai-msg.user {{ background: #f4ecdb; }}
+  .ai-msg.assistant {{ background: #faf6ee; border-left: 3px solid var(--cinnabar); }}
+  .ai-who {{ font-size: 12px; font-weight: 700; color: var(--cinnabar); margin-bottom: 4px; }}
+  .ai-body {{ white-space: pre-wrap; font-size: 14px; }}
+  .ai-stamp {{ color: var(--muted); font-size: 11px; margin-top: 6px; }}
+  .pills {{ display: flex; flex-wrap: wrap; gap: 8px; }}
+  .pill {{ font-size: 12px; border-radius: 20px; padding: 2px 10px; }}
+  .pill.on {{ background: rgba(47,125,99,.12); color: #2f7d63; }}
+  .pill.off {{ background: rgba(138,123,99,.12); color: #8a7b63; }}
+  footer {{ margin-top: 22px; text-align: center; color: #5f5748; font-size: 12px; letter-spacing: 1px; }}
+  @page {{ size: A4; margin: 12mm; }}
+  @media print {{ body {{ background: #fff; }} .page {{ margin: 0; box-shadow: none; border: none; }} .card {{ break-inside: avoid; }} }}
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <div class="seal">命理</div>
+    <h1>☯ 命理工具箱 · 综合报告</h1>
+    <div class="sub">{_html_escape(variant)}　·　生成时间 {_html_escape(now)}　·　引擎 v{ENGINE_VERSION}</div>
+  </header>
+  <section class="card"><h3>输入参数</h3>{input_html}</section>
+  {rule_html}
+  {ai_html}
+  {citation_html}
+  {meta_html}
+  <footer>本工具仅供传统文化研究与娱乐参考，不构成任何决策建议。</footer>
+</div>
+</body>
+</html>"""
+    return html
+
+
+def _find_headless_chrome():
+    candidates = []
+    env_path = os.environ.get("CHROME_PATH") or os.environ.get("EDGE_PATH")
+    if env_path:
+        candidates.append(env_path)
+    candidates.extend([
+        r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+        r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+        r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+        "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+        "/usr/bin/google-chrome",
+        "/usr/bin/chromium-browser",
+        "/usr/bin/chromium",
+    ])
+    for path in candidates:
+        if path and os.path.exists(path):
+            return path
+    return None
+
+
+def _estimate_png_height(text):
+    text = re.sub(r"<style.*?</style>", "", text or "", flags=re.S)
+    text = re.sub(r"<[^>]+>", " ", text)
+    text = re.sub(r"\s+", " ", text)
+    lines = 0
+    lines = max(1, math.ceil(len(text) / 46))
+    height = int(lines * 26 + 520)
+    return max(1400, min(height, 16000))
+
+
+def _crop_png_bottom(png_bytes, pad=48):
+    """去掉长图底部多余空白（Chrome 固定窗口高度截图会留下大片背景）。"""
+    img = Image.open(io.BytesIO(png_bytes))
+    rgb = img.convert("RGB")
+    width, height = rgb.size
+    px = rgb.load()
+    bg = (244, 236, 219)
+    bottom = height - 1
+    while bottom > 0:
+        has_content = False
+        for x in range(0, width, 8):
+            r, g, b = px[x, bottom]
+            if abs(r - bg[0]) > 12 or abs(g - bg[1]) > 12 or abs(b - bg[2]) > 12:
+                has_content = True
+                break
+        if has_content:
+            break
+        bottom -= 1
+    crop_h = min(height, bottom + pad)
+    cropped = img.crop((0, 0, width, crop_h))
+    buf = io.BytesIO()
+    cropped.save(buf, format="PNG")
+    return buf.getvalue()
+
+
+def _render_html_via_chrome(html, kind):
+    """把自包含 HTML 转成 PDF 或 PNG，返回二进制内容。"""
+    chrome = _find_headless_chrome()
+    if not chrome:
+        raise RuntimeError("未找到本机 Chrome/Edge，无法生成 PDF/图片。请安装 Chrome 或 Edge。")
+    with tempfile.TemporaryDirectory() as tmp:
+        html_path = os.path.join(tmp, "report.html")
+        with open(html_path, "w", encoding="utf-8") as fh:
+            fh.write(html)
+        url = "file:///" + html_path.replace("\\", "/")
+        profile = os.path.join(tmp, "profile")
+        if kind == "pdf":
+            out_path = os.path.join(tmp, "report.pdf")
+            cmd = [
+                chrome, "--headless=new", "--disable-gpu", "--no-sandbox",
+                f"--user-data-dir={profile}", "--no-pdf-header-footer",
+                f"--print-to-pdf={out_path}", url,
+            ]
+        else:
+            out_path = os.path.join(tmp, "report.png")
+            height = max(9000, _estimate_png_height(html))
+            cmd = [
+                chrome, "--headless=new", "--disable-gpu", "--no-sandbox",
+                f"--user-data-dir={profile}", "--hide-scrollbars",
+                f"--window-size=1200,{height}", f"--screenshot={out_path}", url,
+            ]
+        try:
+            proc = subprocess.run(
+                cmd, timeout=120, capture_output=True, text=True,
+                encoding="utf-8", errors="replace",
+            )
+        except subprocess.TimeoutExpired as exc:
+            raise RuntimeError("PDF/图片生成超时，请稍后重试。") from exc
+        if proc.returncode != 0 or not os.path.exists(out_path):
+            detail = (proc.stderr or "")[-400:]
+            raise RuntimeError(f"浏览器渲染失败：{detail}")
+        with open(out_path, "rb") as fh:
+            data = fh.read()
+        if kind == "png":
+            return _crop_png_bottom(data)
+        return data
+
+
+def render_report_pdf(html):
+    return _render_html_via_chrome(html, "pdf")
+
+
+def render_report_png(html):
+    return _render_html_via_chrome(html, "png")

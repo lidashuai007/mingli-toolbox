@@ -5024,6 +5024,7 @@ if active_module == "📋 综合报告":
         "generated_at": generated_at,
     }
     report_md = report_utils.build_report_markdown(snapshot, brief=report_brief)
+    report_html = report_utils.build_report_html(snapshot, brief=report_brief)
 
     status_badges = "　·　".join(
         f"{'✅' if modules.get(m) else '⬜'} **{m}**"
@@ -5060,26 +5061,68 @@ if active_module == "📋 综合报告":
                             st.rerun()
     if st.session_state.pop("_classics_jump_hint", None):
         st.toast("已预填关键词，请点击上方「古书合参」页签并点搜索/确认。")
-    with st.expander("📄 导出前预览（原始 Markdown）", expanded=False):
+    st.markdown("#### 🖼 导出 PDF / 图片")
+    st.caption("使用本机 Chrome/Edge 无头模式生成，离线可用；长图 PNG 适合手机阅读。")
+    pdf_col, png_col = st.columns(2)
+    if pdf_col.button("🖨 生成 PDF", width="stretch", type="primary"):
+        try:
+            with st.spinner("正在生成 PDF……"):
+                pdf_bytes = report_utils.render_report_pdf(report_html)
+                pdf_name = report_utils.report_filename(
+                    rep_name_raw, generated_stamp, report_variant
+                ).replace(".md", ".pdf")
+                st.session_state["report_pdf_bytes"] = pdf_bytes
+                st.session_state["report_pdf_name"] = pdf_name
+        except Exception as exc:  # noqa: BLE001
+            st.error(f"PDF 生成失败：{exc}")
+    if png_col.button("🖼 生成长图 PNG", width="stretch"):
+        try:
+            with st.spinner("正在生成图片……"):
+                png_bytes = report_utils.render_report_png(report_html)
+                png_name = report_utils.report_filename(
+                    rep_name_raw, generated_stamp, report_variant
+                ).replace(".md", ".png")
+                st.session_state["report_png_bytes"] = png_bytes
+                st.session_state["report_png_name"] = png_name
+        except Exception as exc:  # noqa: BLE001
+            st.error(f"图片生成失败：{exc}")
+    if st.session_state.get("report_pdf_bytes"):
+        st.download_button(
+            "⬇ 下载 PDF",
+            data=st.session_state["report_pdf_bytes"],
+            file_name=st.session_state["report_pdf_name"],
+            mime="application/pdf",
+            width="stretch",
+        )
+    if st.session_state.get("report_png_bytes"):
+        st.download_button(
+            "⬇ 下载长图 PNG",
+            data=st.session_state["report_png_bytes"],
+            file_name=st.session_state["report_png_name"],
+            mime="image/png",
+            width="stretch",
+        )
+
+    with st.expander("📄 高级：Markdown 导出", expanded=False):
         st.caption("下面是即将导出/下载的原始 Markdown 文本，可先核对内容。")
         st.html(report_utils.copy_button_html(report_md), unsafe_allow_javascript=True)
         st.code(report_md, language="markdown")
-    exp_col, dl_col = st.columns([1, 1])
-    if exp_col.button("📥 导出到 exports/", width="stretch"):
-        try:
-            path = report_utils.export_report_markdown(
-                report_md, name=rep_name_raw, generated_at=generated_stamp, variant=report_variant
-            )
-            st.success(f"已导出：{path}")
-        except Exception as exc:  # noqa: BLE001
-            st.error(f"导出失败：{exc}")
-    dl_col.download_button(
-        "⬇ 下载 Markdown",
-        data=report_md,
-        file_name=report_utils.report_filename(rep_name_raw, generated_stamp, report_variant),
-        mime="text/markdown",
-        width="stretch",
-    )
+        exp_col, dl_col = st.columns([1, 1])
+        if exp_col.button("📥 导出到 exports/", width="stretch"):
+            try:
+                path = report_utils.export_report_markdown(
+                    report_md, name=rep_name_raw, generated_at=generated_stamp, variant=report_variant
+                )
+                st.success(f"已导出：{path}")
+            except Exception as exc:  # noqa: BLE001
+                st.error(f"导出失败：{exc}")
+        dl_col.download_button(
+            "⬇ 下载 Markdown",
+            data=report_md,
+            file_name=report_utils.report_filename(rep_name_raw, generated_stamp, report_variant),
+            mime="text/markdown",
+            width="stretch",
+        )
 
 
 st.markdown(
