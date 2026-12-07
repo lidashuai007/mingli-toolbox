@@ -130,6 +130,45 @@ def animal_daily(animal, day_zhi):
     }
 
 
+def daily_action_plan(animal, day_zhi, jianchu_value=None):
+    """按建除值神宜忌 + 生肖与日支冲合，给出某生肖的今日宜忌行动规划。
+
+    返回：
+    {
+        "yi": [今日宜做事项],
+        "ji": [今日忌做事项],
+        "cite": "规划依据（建除 + 关系引用）",
+    }
+    """
+    zhi, _wx, _desc = SHENGXIAO[animal]
+    rels = relation_to_day(zhi, day_zhi)
+    jc = jianchu_info(jianchu_value) if jianchu_value else None
+
+    yi = list(jc.get("宜", []) if jc else [])
+    ji = list(jc.get("忌", []) if jc else [])
+    cites = [ZEJI_SOURCES["建除"]] if jc else []
+
+    rel_extra = {
+        "六合": (["合作、洽谈、会友"], ["孤军作战、无谓争执"]),
+        "三合": (["拜访贵人、推进计划"], ["闭门造车、错失助力"]),
+        "相冲": ([], ["重要决策、长途出行"]),
+        "相刑": ([], ["口舌争讼、冲动签约"]),
+        "相害": ([], ["轻信他人、重要签约"]),
+        "相破": ([], ["赶工粗心、忽略细节"]),
+    }
+    for name, _defn in rels:
+        extra_yi, extra_ji = rel_extra.get(name, ([], []))
+        yi.extend(extra_yi)
+        ji.extend(extra_ji)
+        cites.append(_defn["cite"])
+
+    return {
+        "yi": list(dict.fromkeys(yi)),
+        "ji": list(dict.fromkeys(ji)),
+        "cite": "、".join(sorted(set(cites))),
+    }
+
+
 def daily_fortune(date=None):
     """生成某日（默认今天）的黄历概览与十二生肖逐日运势。"""
     d = date or datetime.date.today()
@@ -192,7 +231,12 @@ def daily_fortune(date=None):
         "day_chong_shengxiao": lunar.getDayChongShengXiao(),
         "day_sha": lunar.getDaySha(),
     }
-    animals = [animal_daily(a, day_zhi) for a in ANIMAL_ORDER]
+    jianchu_value = lunar.getZhiXing()
+    animals = []
+    for animal in ANIMAL_ORDER:
+        item = animal_daily(animal, day_zhi)
+        item["plan"] = daily_action_plan(animal, day_zhi, jianchu_value)
+        animals.append(item)
     return {"overview": overview, "animals": animals}
 
 

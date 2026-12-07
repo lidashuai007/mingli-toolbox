@@ -94,6 +94,28 @@ class TestDailyFortune(unittest.TestCase):
         self.assertEqual(ov["pengzu"]["gan"]["text"], "乙不栽植千株不长")
         self.assertEqual(ov["pengzu"]["zhi"]["text"], "卯不穿井水泉不香")
 
+    def test_daily_action_plan_liuhe_merges_jianchu(self):
+        plan = daily_fortune.daily_action_plan("狗", "卯", jianchu_value="建")
+        self.assertIn("出行", plan["yi"])
+        self.assertIn("合作、洽谈、会友", plan["yi"])
+        self.assertIn("动土", plan["ji"])
+        self.assertIn("六合", plan["cite"])
+        self.assertIn("建除", plan["cite"])
+
+    def test_daily_action_plan_chong_adds_taboo(self):
+        plan = daily_fortune.daily_action_plan("鸡", "卯", jianchu_value="建")
+        self.assertIn("重要决策、长途出行", plan["ji"])
+        self.assertIn("論沖", plan["cite"])
+
+    def test_daily_fortune_animals_have_plan(self):
+        animals = daily_fortune.daily_fortune()["animals"]
+        self.assertEqual(len(animals), 12)
+        for item in animals:
+            self.assertIn("plan", item)
+            self.assertIn("yi", item["plan"])
+            self.assertIn("ji", item["plan"])
+            self.assertTrue(item["plan"]["cite"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -3469,6 +3469,10 @@ if active_module == "🌅 每日运势":
     animal_cols = st.columns(1 if len(visible_animals) == 1 else 3)
     for idx, item in enumerate(visible_animals):
         color = rating_colors.get(item["rating"], "#8a7b63")
+        _plan = item.get("plan") or {}
+        _plan_yi = "、".join(_plan.get("yi") or []) or "—"
+        _plan_ji = "、".join(_plan.get("ji") or []) or "—"
+        _plan_cite = _plan.get("cite") or ""
         with animal_cols[idx % 3]:
             st.markdown(
                 f"""
@@ -3477,8 +3481,10 @@ if active_module == "🌅 每日运势":
                   <div style="margin:6px 0;">{_fortune_chip(item['rating'])}</div>
                   <div style="color:#5c5240;font-size:12px;line-height:1.7;min-height:34px;">{item['advice']}</div>
                   <div style="margin-top:4px;color:#6b5d3f;font-size:11px;line-height:1.7;">{item['relation_text']}</div>
+                  <div style="margin-top:6px;color:#2f7d63;font-size:11px;line-height:1.6;text-align:left;">宜：{_plan_yi}</div>
+                  <div style="margin-top:2px;color:#b03a2e;font-size:11px;line-height:1.6;text-align:left;">忌：{_plan_ji}</div>
                   <div style="margin-top:6px;color:#8a6d1f;font-size:11px;">{item['lucky']}</div>
-                  <div style="margin-top:4px;color:#a89a7a;font-size:11px;">依据：{item['cite']}</div>
+                  <div style="margin-top:4px;color:#a89a7a;font-size:11px;">依据：{item['cite']}{('；' + _plan_cite) if _plan_cite else ''}</div>
                 </div>
                 """,
                 unsafe_allow_html=True,
