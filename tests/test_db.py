@@ -140,6 +140,22 @@ class TestDatabase(unittest.TestCase):
         self.assertIn("窮通寶鑑", books)
         self.assertNotIn("穷通宝鉴", books)
 
+    def test_zeji_classics_seeded_and_searchable(self):
+        books = db.list_classic_books()
+        self.assertIn("協紀辨方書", books)
+        self.assertIn("彭祖百忌", books)
+
+        jian = db.search_classics("建除")
+        self.assertTrue(jian)
+        self.assertTrue(all(h["book"] == "協紀辨方書" for h in jian))
+
+        pengzu = db.search_classics("彭祖百忌")
+        self.assertTrue(pengzu)
+        self.assertTrue(any(h["book"] == "彭祖百忌" for h in pengzu))
+
+        huangdao = db.search_classics("黄道")
+        self.assertTrue(any(h["book"] == "協紀辨方書" for h in huangdao))
+
     def test_classics_search_normalization(self):
         # 繁→简归一
         self.assertEqual(t2s_map.normalize("傷官見財"), "伤官见财")

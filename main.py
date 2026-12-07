@@ -3496,6 +3496,32 @@ if active_module == "🌅 每日运势":
             st.markdown(f"**{_rel_name}** · 《{_rel_book}》·{_rel_item['title']}")
             st.markdown(f"> {_rel_item['snippet']}")
 
+    with st.expander("建除 / 黄黑道 / 彭祖百忌 · 本地库原文与义疏", expanded=False):
+        _zeji_terms = ["建除", "黄道", "黑道", "彭祖百忌"]
+        if zx.get("value"):
+            _zeji_terms.append(zx["value"])
+        if ts.get("name"):
+            _zeji_terms.append(ts["name"])
+        _zeji_blocks = []
+        _zeji_seen = set()
+        for _term in _zeji_terms:
+            for _entry in db.rank_classic_hits(db.search_classics(_term, context_chars=60))[:2]:
+                _item = _entry["items"][0]
+                _key = (_term, _entry["book"], _item["title"], _item["snippet"])
+                if _key in _zeji_seen:
+                    continue
+                _zeji_seen.add(_key)
+                _zeji_blocks.append(
+                    (_term, _entry["book"], _item["title"], _item["snippet"], _entry.get("source_label") or "")
+                )
+        if not _zeji_blocks:
+            st.info("本地古书库暂无择日类条目命中，以上择日依据为知识表义疏引用。")
+        else:
+            st.caption("「彭祖百忌」为通行本公版文本；「建除十二神」「黄黑道十二神」为今译整理，来源标注已注明。")
+            for _term, _book, _title, _snippet, _src in _zeji_blocks:
+                st.markdown(f"**{_term}** · 《{_book}》·{_title}（{_src}）")
+                st.markdown(f"> {_snippet}")
+
     save_df_col, _ = st.columns([1, 2])
     if save_df_col.button("💾 保存此日运势为命例", width="stretch", key="daily_fortune_save"):
         try:

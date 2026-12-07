@@ -67,6 +67,8 @@ flowchart LR
 - `ziwei_render.py` — 紫微盘 HTML/CSS 渲染与导出。
 - `report_utils.py` — 综合报告 Markdown 生成与导出。
 - `daily_fortune.py` — 每日黄历宜忌与十二生肖逐日运势（纯本地规则）。
+- `daily_fortune_kb.py` — 每日运势用的建除十二神、黄黑道十二神、彭祖百忌义疏知识表（本地、带引用）。
+- `zeji_classics.py` — 择日类古籍条目（彭祖百忌公版文本 + 建除/黄黑道今译整理）幂等写入古书库。
 - `version.py` — 引擎版本与数据库结构版本。
 - `data_kb.py` — 规则知识库与常量。
 - `t2s_map.py` — 古籍检索用的受限繁→简映射表。

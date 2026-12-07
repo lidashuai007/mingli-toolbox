@@ -13,6 +13,7 @@ import sqlite3
 
 import data_kb
 import t2s_map
+import zeji_classics
 
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -27,6 +28,8 @@ BOOK_CANONICAL = {
     "紫微斗数全书": "紫微斗數全書",
     "说文解字": "說文解字",
     "太上感应篇": "太上感應篇",
+    "协纪辨方书": "協紀辨方書",
+    "星历考原": "星曆考原",
 }
 
 
@@ -218,6 +221,9 @@ def _migrate(conn):
             "UPDATE classics SET source_label = ? WHERE book = ? AND (source_label IS NULL OR source_label = '')",
             (source_label, book),
         )
+
+    # 择日类古籍条目（彭祖百忌、建除十二神、黄黑道十二神），幂等写入。
+    zeji_classics.seed(conn)
 
     conn.commit()
 
