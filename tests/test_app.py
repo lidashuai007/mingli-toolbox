@@ -353,6 +353,18 @@ class TestStreamlitRegression(unittest.TestCase):
         button_labels = {b.label for b in self.at.button}
         self.assertIn("🔍 搜索 / 确认", button_labels)
 
+    def test_classics_zeji_quick_fill(self):
+        at = self._fresh_app()
+        at.session_state["active_module"] = "📜 古书合参"
+        at.run()
+        self.assertEqual(len(at.exception), 0)
+        quick = at.get_by_key("classics_zeji_quick_0")
+        self.assertIsNotNone(quick)
+        quick.click()
+        at.run()
+        self.assertEqual(len(at.exception), 0)
+        self.assertEqual(at.session_state["classics_query"], "建除")
+
     def test_classics_citation_copy_button_after_search(self):
         at = self._fresh_app()
         at.session_state["active_module"] = "📜 古书合参"

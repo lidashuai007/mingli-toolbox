@@ -5266,6 +5266,12 @@ if active_module == "📜 古书合参":
             + "、".join(f"《{b}》" for b in classic_books)
             + "。",
         )
+        st.caption("择日快捷检索（点击填入关键词后，再点搜索确认）：")
+        _zeji_quick_cols = st.columns(4)
+        for _i, _kw in enumerate(("建除", "黄道", "黑道", "彭祖百忌", "二十八宿", "玉堂", "青龙", "角宿")):
+            if _zeji_quick_cols[_i % 4].button(_kw, key=f"classics_zeji_quick_{_i}", width="stretch"):
+                st.session_state["_classics_query_prefill"] = _kw
+                st.rerun()
 
         with st.form("classics_search_form"):
             query = st.text_input(
