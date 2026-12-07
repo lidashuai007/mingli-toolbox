@@ -5145,6 +5145,15 @@ if active_module == "📜 古书合参":
                     "多部典籍同一主题互证处更可信，互相矛盾处并列呈现、标注出处。",
                 )
                 st.caption(f"合参置信度：{confidence}")
+                school_summary = classics_export.ranked_school_summary(ranked)
+                if len(school_summary) > 1:
+                    st.markdown("**按流派聚合**：")
+                    for _g in school_summary:
+                        st.markdown(
+                            f"- {_g['school']}：《{'》《'.join(_g['books'])}》"
+                            f" 命中 {_g['hit_count']} 条 / {_g['title_count']} 章"
+                        )
+                    st.caption("多流派均有收录仅说明覆盖范围，不构成观点互证；需逐条对照原文或使用 AI 合参总结标注异同。")
                 st.markdown("</div>", unsafe_allow_html=True)
 
                 st.markdown('<div style="height:8px"></div>', unsafe_allow_html=True)

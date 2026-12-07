@@ -174,6 +174,25 @@ def ranked_citations_text(ranked):
     return "\n".join(parts)
 
 
+def ranked_school_summary(ranked):
+    """按命理流派聚合命中，返回 [{school, books, hit_count, title_count}]（按命中量降序）。"""
+    groups = {}
+    for entry in ranked or []:
+        school = (entry.get("school") or "").strip() or "未标注流派"
+        group = groups.setdefault(
+            school,
+            {"school": school, "books": [], "hit_count": 0, "title_count": 0},
+        )
+        group["books"].append(entry.get("book") or "未名典籍")
+        group["hit_count"] += entry.get("hit_count", 0)
+        group["title_count"] += entry.get("title_count", 0)
+    summary = list(groups.values())
+    for group in summary:
+        group["books"] = list(dict.fromkeys(group["books"]))
+    summary.sort(key=lambda g: (-g["hit_count"], g["school"]))
+    return summary
+
+
 def ranked_hits_to_cited_markdown(ranked, query=""):
     """生成带编号引用角标 + 文末引用出处清单的合参 Markdown。"""
     lines = ["# 古书合参检索结果（引用版）", ""]

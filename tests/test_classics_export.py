@@ -11,6 +11,7 @@ from classics_export import (
     citation_text,
     citation_block,
     ranked_citations_text,
+    ranked_school_summary,
     ranked_hits_to_csv,
     ranked_hits_to_markdown,
     ranked_hits_to_detailed_markdown,
@@ -93,6 +94,19 @@ class TestClassicsExport(unittest.TestCase):
         self.assertIn("《淵海子平》·論傷官：傷官見官為禍", text)
         self.assertIn("《淵海子平》·論傷官：又見傷官", text)
         self.assertNotIn("**", text)
+
+    def test_ranked_school_summary_groups_by_school(self):
+        ranked = [
+            {"book": "淵海子平", "hit_count": 3, "title_count": 2, "school": "子平用神", "items": []},
+            {"book": "子平真詮", "hit_count": 1, "title_count": 1, "school": "子平用神", "items": []},
+            {"book": "滴天髓", "hit_count": 2, "title_count": 1, "school": "旺衰病药", "items": []},
+        ]
+        summary = ranked_school_summary(ranked)
+        self.assertEqual(len(summary), 2)
+        self.assertEqual(summary[0]["school"], "子平用神")
+        self.assertEqual(summary[0]["hit_count"], 4)
+        self.assertEqual(summary[0]["books"], ["淵海子平", "子平真詮"])
+        self.assertEqual(summary[1]["school"], "旺衰病药")
 
     def test_cited_markdown_has_citations(self):
         md = ranked_hits_to_cited_markdown(self.ranked, query="伤官")
