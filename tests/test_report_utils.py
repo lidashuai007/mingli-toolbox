@@ -101,6 +101,16 @@ class TestBuildReportMarkdown(unittest.TestCase):
         self.assertIn("### 每日运势 （规则生成）", md)
         self.assertIn("二十八宿值日：张宿（吉）测试歌诀", md)
 
+    def test_classics_module_rendered(self):
+        md = report_utils.build_report_markdown({
+            "inputs": [],
+            "rules": {"古书合参": ["- 检索词：伤官", "- 按流派聚合：子平用神"]},
+            "ai": {},
+            "modules": {"古书合参": True},
+        })
+        self.assertIn("### 古书合参 （规则生成）", md)
+        self.assertIn("检索词：伤官", md)
+
     def test_ziwei_decadal_report_lines(self):
         ziwei_result = {
             "decadalList": [

@@ -108,6 +108,30 @@ class TestClassicsExport(unittest.TestCase):
         self.assertEqual(summary[0]["books"], ["淵海子平", "子平真詮"])
         self.assertEqual(summary[1]["school"], "旺衰病药")
 
+    def test_export_marks_include_school_summary(self):
+        ranked = [
+            {
+                "book": "淵海子平",
+                "hit_count": 1,
+                "title_count": 1,
+                "school": "子平用神",
+                "items": [{"book": "淵海子平", "title": "論傷官", "snippet": "傷官見官"}],
+            },
+            {
+                "book": "滴天髓",
+                "hit_count": 1,
+                "title_count": 1,
+                "school": "旺衰病药",
+                "items": [{"book": "滴天髓", "title": "通神論", "snippet": "何知其人壽"}],
+            },
+        ]
+        detailed = ranked_hits_to_detailed_markdown(ranked, query="伤官")
+        cited = ranked_hits_to_cited_markdown(ranked, query="伤官")
+        self.assertIn("## 按流派聚合", detailed)
+        self.assertIn("子平用神", detailed)
+        self.assertIn("旺衰病药", detailed)
+        self.assertIn("## 按流派聚合", cited)
+
     def test_cited_markdown_has_citations(self):
         md = ranked_hits_to_cited_markdown(self.ranked, query="伤官")
         self.assertIn("# 古书合参检索结果（引用版）", md)

@@ -2764,11 +2764,17 @@ def _ensure_full_report_data():
     name_stroke = st.session_state.get("name_stroke_system", "简体笔画")
     name_school = st.session_state.get("name_wuxing_school", "手工校订")
     gua_code = st.session_state.get("gua_code", "")
+    _last_classics = st.session_state.get("classics_last_result") or {}
+    _classics_fp = (
+        _last_classics.get("query", ""),
+        tuple(_last_classics.get("books", [])),
+    )
     _fp = (
         solar.getYear(), solar.getMonth(), solar.getDay(), h_used, gender_code,
         (name or "").strip(), zi_time_mode, tz_label, use_true_solar, longitude,
         cal_type, is_leap_month, gua_code, name_stroke, name_school, target_year,
         datetime.date.today().isoformat(),
+        _classics_fp,
     )
     if st.session_state.get("_full_report_fp") == _fp and st.session_state.get("full_report"):
         return st.session_state["full_report"]
@@ -3046,6 +3052,26 @@ def _ensure_full_report_data():
     for _a in fortune["animals"]:
         daily_fortune_lines.append(f"  - {_a['animal']}（{_a['rating']}）{_a['advice']}")
 
+    if _last_classics.get("query"):
+        _classics_books = _last_classics.get("books") or []
+        classics_lines = [
+            f"- 检索词：{_last_classics['query']}",
+            "- 命中典籍：" + ("、".join(f"《{b}》" for b in _classics_books) if _classics_books else "无"),
+        ]
+        _classics_schools = _last_classics.get("school_summary") or []
+        if len(_classics_schools) > 1:
+            classics_lines.append("- 按流派聚合：")
+            for _g in _classics_schools:
+                classics_lines.append(
+                    f"  - {_g['school']}：《{'》《'.join(_g['books'])}》"
+                    f" 命中 {_g['hit_count']} 条 / {_g['title_count']} 章"
+                )
+            classics_lines.append("  - 提示：多流派均有收录仅说明覆盖范围，不构成观点互证。")
+    else:
+        classics_lines = [
+            "- 未检索（在古书合参页输入关键词并搜索后自动纳入本报告）。",
+        ]
+
     citation_blocks = _build_report_citation_blocks(
         {"pairs": pairs, "xishen": xishen, "geju": geju, "shensha": shensha},
         ziwei_result,
@@ -3062,6 +3088,7 @@ def _ensure_full_report_data():
         "zhouyi": zhouyi_lines,
         "schools": schools_lines,
         "daily_fortune": daily_fortune_lines,
+        "classics": classics_lines,
         "citations": citations,
         "citation_blocks": citation_blocks,
         "modules": {
@@ -3072,6 +3099,7 @@ def _ensure_full_report_data():
             "周易": bool(st.session_state.get("gua_code") and st.session_state.get("gua_details")),
             "流派合参": True,
             "每日运势": True,
+            "古书合参": bool(_last_classics.get("query")),
         },
     }
     st.session_state["full_report"] = report
@@ -5068,8 +5096,27 @@ if active_module == "📜 古书合参":
                 hits = [h for h in hits if h.get("book") == classic_book_filter]
             if not hits:
                 st.warning("未在所选典籍中检索到该关键词，可换用更短、更通用的词或选择全部典籍。")
+                st.session_state["classics_last_result"] = {
+                    "query": query,
+                    "books": [],
+                    "school_summary": [],
+                }
             else:
                 ranked = db.rank_classic_hits(hits)
+                st.session_state["classics_last_result"] = {
+                    "query": query,
+                    "books": [r.get("book", "") for r in ranked],
+                    "school_summary": classics_export.ranked_school_summary(ranked),
+                    "ranked": [
+                        {
+                            "book": r.get("book", ""),
+                            "hit_count": r.get("hit_count", 0),
+                            "title_count": r.get("title_count", 0),
+                            "school": r.get("school", "") or "未标注流派",
+                        }
+                        for r in ranked
+                    ],
+                }
                 expanded_terms = db.expand_classic_terms(query)
                 if len(expanded_terms) > 1:
                     st.caption("同义扩展检索：" + "、".join(expanded_terms) + "（简繁已归一；命中处按原文高亮）")
@@ -5528,6 +5575,7 @@ if active_module == "📋 综合报告":
     zhouyi_lines = full["zhouyi"]
     schools_lines = full["schools"]
     daily_fortune_lines = full["daily_fortune"]
+    classics_lines = full["classics"]
     citation_lines = full["citations"]
     citation_blocks = full["citation_blocks"]
 
@@ -5550,6 +5598,7 @@ if active_module == "📋 综合报告":
             "周易": zhouyi_lines,
             "流派合参": schools_lines,
             "每日运势": daily_fortune_lines,
+            "古书合参": classics_lines,
         },
         "citations": citation_lines,
         "ai": ai_data,
@@ -5561,7 +5610,7 @@ if active_module == "📋 综合报告":
 
     status_badges = "　·　".join(
         f"{'✅' if modules.get(m) else '⬜'} **{m}**"
-        for m in ("八字", "紫微", "生肖", "姓名", "周易", "流派合参", "每日运势")
+        for m in ("八字", "紫微", "生肖", "姓名", "周易", "流派合参", "每日运势", "古书合参")
     )
     st.markdown(status_badges)
     with st.expander("一、输入参数", expanded=True):
@@ -5575,12 +5624,13 @@ if active_module == "📋 综合报告":
         ("周易", "六、周易占卜", zhouyi_lines),
         ("流派合参", "七、八字五派合参", schools_lines),
         ("每日运势", "八、每日运势", daily_fortune_lines),
+        ("古书合参", "九、古书合参", classics_lines),
     ]
     for key, title, lines in report_module_specs:
         body = "\n".join(lines) if lines else "未计算"
         with st.expander(title, expanded=(key == "八字")):
             st.markdown(body)
-    with st.expander("九、元信息", expanded=False):
+    with st.expander("十、元信息", expanded=False):
         st.markdown(f"- 引擎版本：{ENGINE_VERSION}")
         st.markdown(f"- 数据结构版本：{SCHEMA_VERSION}")
         st.markdown(f"- 生成时间：{generated_at}")
@@ -5588,7 +5638,7 @@ if active_module == "📋 综合报告":
         st.markdown(
             f"- 本地 AI：{'已连接（' + _rep_ai_status['local_model'] + '）' if _rep_ai_status['ollama_connected'] else '未连接（Ollama 未运行）'}"
         )
-        for m in ("八字", "紫微", "生肖", "姓名", "周易", "流派合参", "每日运势"):
+        for m in ("八字", "紫微", "生肖", "姓名", "周易", "流派合参", "每日运势", "古书合参"):
             st.markdown(f"- {m}：{'已计算' if modules.get(m) else '未计算'}")
     if citation_blocks:
         with st.expander("📍 引用原文定位", expanded=False):

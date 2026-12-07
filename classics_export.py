@@ -92,6 +92,7 @@ def ranked_hits_to_detailed_markdown(ranked, query=""):
     if query:
         lines.append(f"关键词：{query}")
         lines.append("")
+    lines.extend(_school_summary_lines(ranked))
     lines.append("## 目录")
     lines.append("")
     for index, entry in enumerate(ranked):
@@ -193,12 +194,30 @@ def ranked_school_summary(ranked):
     return summary
 
 
+def _school_summary_lines(ranked):
+    """把流派聚合转成 Markdown 段落；只有单一流派或空结果时返回空列表。"""
+    summary = ranked_school_summary(ranked)
+    if len(summary) <= 1:
+        return []
+    lines = ["## 按流派聚合", ""]
+    for group in summary:
+        lines.append(
+            f"- {group['school']}：《{'》《'.join(group['books'])}》"
+            f" 命中 {group['hit_count']} 条 / {group['title_count']} 章"
+        )
+    lines.append("")
+    lines.append("> 多流派均有收录仅说明覆盖范围，不构成观点互证。")
+    lines.append("")
+    return lines
+
+
 def ranked_hits_to_cited_markdown(ranked, query=""):
     """生成带编号引用角标 + 文末引用出处清单的合参 Markdown。"""
     lines = ["# 古书合参检索结果（引用版）", ""]
     if query:
         lines.append(f"关键词：{query}")
         lines.append("")
+    lines.extend(_school_summary_lines(ranked))
 
     flat = []
     for entry in ranked:
