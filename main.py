@@ -3519,12 +3519,14 @@ if active_module == "🌅 每日运势":
             st.markdown(f"**{_rel_name}** · 《{_rel_book}》·{_rel_item['title']}")
             st.markdown(f"> {_rel_item['snippet']}")
 
-    with st.expander("建除 / 黄黑道 / 彭祖百忌 · 本地库原文与义疏", expanded=False):
-        _zeji_terms = ["建除", "黄道", "黑道", "彭祖百忌"]
+    with st.expander("建除 / 黄黑道 / 彭祖百忌 / 二十八宿 · 本地库原文与义疏", expanded=False):
+        _zeji_terms = ["建除", "黄道", "黑道", "彭祖百忌", "二十八宿"]
         if zx.get("value"):
             _zeji_terms.append(zx["value"])
         if ts.get("name"):
             _zeji_terms.append(ts["name"])
+        if ov.get("xiu", {}).get("name"):
+            _zeji_terms.append(ov["xiu"]["name"])
         _zeji_blocks = []
         _zeji_seen = set()
         for _term in _zeji_terms:

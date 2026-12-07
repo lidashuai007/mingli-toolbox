@@ -144,6 +144,7 @@ class TestDatabase(unittest.TestCase):
         books = db.list_classic_books()
         self.assertIn("協紀辨方書", books)
         self.assertIn("彭祖百忌", books)
+        self.assertIn("星曆考原", books)
 
         jian = db.search_classics("建除")
         self.assertTrue(jian)
@@ -155,6 +156,11 @@ class TestDatabase(unittest.TestCase):
 
         huangdao = db.search_classics("黄道")
         self.assertTrue(any(h["book"] == "協紀辨方書" for h in huangdao))
+
+        xiu = db.search_classics("二十八宿")
+        self.assertTrue(any(h["book"] == "星曆考原" for h in xiu))
+        jiao = db.search_classics("角宿")
+        self.assertTrue(any(h["book"] == "星曆考原" for h in jiao))
 
     def test_classics_search_normalization(self):
         # 繁→简归一
