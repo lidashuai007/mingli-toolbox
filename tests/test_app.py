@@ -21,6 +21,12 @@ class TestStreamlitRegression(unittest.TestCase):
         self.at.session_state["active_module"] = label
         self.at.run()
 
+    def _fresh_app(self):
+        return AppTest.from_file(
+            os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "main.py"),
+            default_timeout=240,
+        )
+
     def test_no_exceptions(self):
         self.assertEqual(len(self.at.exception), 0)
 
@@ -131,6 +137,23 @@ class TestStreamlitRegression(unittest.TestCase):
         self.assertEqual(len(self.at.exception), 0)
         expander_labels = {e.label for e in self.at.expander}
         self.assertIn("📚 本地古籍佐证（八字）", expander_labels)
+
+    def test_direct_entry_name_and_school_no_exception(self):
+        at = self._fresh_app()
+        at.session_state["name_input"] = "李四"
+        at.run()
+
+        at.session_state["active_module"] = "📛 姓名命理"
+        at.run()
+        self.assertEqual(len(at.exception), 0)
+        markdown_values = [m.value for m in at.markdown]
+        self.assertTrue(any("姓名用字与喜用对照" in v for v in markdown_values))
+
+        at.session_state["active_module"] = "⚖️ 流派合参"
+        at.run()
+        self.assertEqual(len(at.exception), 0)
+        school_markdown = [m.value for m in at.markdown]
+        self.assertTrue(any("五派结论" in v for v in school_markdown))
 
 
 if __name__ == "__main__":

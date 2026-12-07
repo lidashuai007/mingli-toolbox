@@ -2635,6 +2635,33 @@ time_gan = eight.getTime()[0]
 time_zhi = eight.getTime()[1]
 
 
+def _current_bazi_core():
+    """按当前已排盘四柱推导各分支共用的八字核心结果，供未先打开八字页的模块复用。"""
+    pairs = [
+        (year_gan, year_zhi),
+        (month_gan, month_zhi),
+        (day_gan, day_zhi),
+        (time_gan, time_zhi),
+    ]
+    strength = analyze_strength(pairs, day_gan)
+    xishen = derive_xishen(day_gan, strength["ratio"])
+    geju = compute_geju(day_gan, month_zhi, [year_gan, month_gan, day_gan, time_gan])
+    shensha = compute_shensha(pairs, day_gan, eight.getDayXunKong())
+    yun = None
+    try:
+        yun = eight.getYun(gender_code)
+    except Exception:
+        yun = None
+    return {
+        "pairs": pairs,
+        "strength": strength,
+        "xishen": xishen,
+        "geju": geju,
+        "shensha": shensha,
+        "yun": yun,
+    }
+
+
 # ---------------------------------------------------------------------------
 # 标题
 # ---------------------------------------------------------------------------
@@ -4175,6 +4202,9 @@ if active_module == "📛 姓名命理":
     st.subheader("📛 姓名命理 · 姓名与八字合参")
     st.caption("姓名重在使用与音义，五行笔画只是民俗参考；可先试算，再决定是否沿用。")
     st.caption("用八字喜用神、汉字五行与古籍字义，分析姓名是否补益命局。")
+    _name_bazi = _current_bazi_core()
+    strength = _name_bazi["strength"]
+    xishen = _name_bazi["xishen"]
 
     if not (name or "").strip():
         st.session_state["rp_name"] = None
@@ -4632,6 +4662,9 @@ if active_module == "📜 古书合参":
 if active_module == "⚖️ 流派合参":
     st.subheader("⚖️ 八字五派合参")
     st.caption("同一生辰跑子平用神 / 神煞 / 纳音 / 调候 / 旺衰五套规则，重合为高置信、分歧为变量；权重由已发生案例反向校准。")
+    _school_bazi = _current_bazi_core()
+    pairs = _school_bazi["pairs"]
+    yun = _school_bazi["yun"]
 
     school_outputs, school_chart = schools.run_all_schools(pairs)
     weights = {w["school"]: w["weight"] for w in db.list_school_weights()}
