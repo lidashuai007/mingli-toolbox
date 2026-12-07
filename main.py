@@ -2768,6 +2768,7 @@ def _ensure_full_report_data():
         solar.getYear(), solar.getMonth(), solar.getDay(), h_used, gender_code,
         (name or "").strip(), zi_time_mode, tz_label, use_true_solar, longitude,
         cal_type, is_leap_month, gua_code, name_stroke, name_school, target_year,
+        datetime.date.today().isoformat(),
     )
     if st.session_state.get("_full_report_fp") == _fp and st.session_state.get("full_report"):
         return st.session_state["full_report"]
@@ -3029,6 +3030,22 @@ def _ensure_full_report_data():
 
     schools_lines = _school_report_lines(pairs, yun)
 
+    fortune = daily_fortune.daily_fortune()
+    _df_ov = fortune["overview"]
+    daily_fortune_lines = [
+        f"- 日期：{_df_ov['date']}（{_df_ov['week']}）{_df_ov['lunar']}",
+        f"- 干支：年柱 {_df_ov['year_gz']}　月柱 {_df_ov['month_gz']}　"
+        f"日柱 {_df_ov['day_gz']}（日生肖 {_df_ov['day_animal']}）",
+        f"- 宜：{'、'.join(_df_ov['yi']) or '无'}",
+        f"- 忌：{'、'.join(_df_ov['ji']) or '无'}",
+        f"- 吉神：{'、'.join(_df_ov['jishen']) or '无'}；凶煞：{'、'.join(_df_ov['xiongsha']) or '无'}",
+        f"- 神煞方位：{'、'.join(f'{_k} {_v}' for _k, _v in _df_ov['positions'].items() if _v)}",
+        f"- 二十八宿值日：{_df_ov['xiu']['name']}宿（{_df_ov['xiu']['luck']}）{_df_ov['xiu']['song']}",
+        "- 十二生肖逐日运势：",
+    ]
+    for _a in fortune["animals"]:
+        daily_fortune_lines.append(f"  - {_a['animal']}（{_a['rating']}）{_a['advice']}")
+
     citation_blocks = _build_report_citation_blocks(
         {"pairs": pairs, "xishen": xishen, "geju": geju, "shensha": shensha},
         ziwei_result,
@@ -3044,6 +3061,7 @@ def _ensure_full_report_data():
         "name": name_lines,
         "zhouyi": zhouyi_lines,
         "schools": schools_lines,
+        "daily_fortune": daily_fortune_lines,
         "citations": citations,
         "citation_blocks": citation_blocks,
         "modules": {
@@ -3053,6 +3071,7 @@ def _ensure_full_report_data():
             "姓名": bool(name_lines),
             "周易": bool(st.session_state.get("gua_code") and st.session_state.get("gua_details")),
             "流派合参": True,
+            "每日运势": True,
         },
     }
     st.session_state["full_report"] = report
@@ -3681,6 +3700,18 @@ if active_module == "📁 命例档案":
                                     f"日柱 {_df_ov.get('day_gz', '')} · 日生肖 {_df_ov.get('day_animal', '')}"
                                 )
                                 st.markdown(f"宜：{_df_yi}　·　忌：{_df_ji}")
+                                _df_positions = _df_ov.get("positions") or {}
+                                if _df_positions:
+                                    _df_pos_text = "、".join(
+                                        f"{_k} {_v}" for _k, _v in _df_positions.items() if _v
+                                    )
+                                    st.markdown(f"神煞方位：{_df_pos_text or '—'}")
+                                _df_xiu = _df_ov.get("xiu") or {}
+                                if _df_xiu.get("name"):
+                                    st.markdown(
+                                        f"二十八宿值日：{_df_xiu.get('name', '')}宿"
+                                        f"（{_df_xiu.get('luck', '')}）{_df_xiu.get('song', '')}"
+                                    )
                             if _df_animals:
                                 _df_chips = " ".join(
                                     f"`{a.get('animal', '')}{a.get('rating', '')}`"
@@ -5474,6 +5505,7 @@ if active_module == "📋 综合报告":
     name_lines = full["name"]
     zhouyi_lines = full["zhouyi"]
     schools_lines = full["schools"]
+    daily_fortune_lines = full["daily_fortune"]
     citation_lines = full["citations"]
     citation_blocks = full["citation_blocks"]
 
@@ -5495,6 +5527,7 @@ if active_module == "📋 综合报告":
             "姓名": name_lines,
             "周易": zhouyi_lines,
             "流派合参": schools_lines,
+            "每日运势": daily_fortune_lines,
         },
         "citations": citation_lines,
         "ai": ai_data,
@@ -5506,7 +5539,7 @@ if active_module == "📋 综合报告":
 
     status_badges = "　·　".join(
         f"{'✅' if modules.get(m) else '⬜'} **{m}**"
-        for m in ("八字", "紫微", "生肖", "姓名", "周易", "流派合参")
+        for m in ("八字", "紫微", "生肖", "姓名", "周易", "流派合参", "每日运势")
     )
     st.markdown(status_badges)
     with st.expander("一、输入参数", expanded=True):
@@ -5519,12 +5552,13 @@ if active_module == "📋 综合报告":
         ("姓名", "五、姓名命理", name_lines),
         ("周易", "六、周易占卜", zhouyi_lines),
         ("流派合参", "七、八字五派合参", schools_lines),
+        ("每日运势", "八、每日运势", daily_fortune_lines),
     ]
     for key, title, lines in report_module_specs:
         body = "\n".join(lines) if lines else "未计算"
         with st.expander(title, expanded=(key == "八字")):
             st.markdown(body)
-    with st.expander("八、元信息", expanded=False):
+    with st.expander("九、元信息", expanded=False):
         st.markdown(f"- 引擎版本：{ENGINE_VERSION}")
         st.markdown(f"- 数据结构版本：{SCHEMA_VERSION}")
         st.markdown(f"- 生成时间：{generated_at}")
@@ -5532,7 +5566,7 @@ if active_module == "📋 综合报告":
         st.markdown(
             f"- 本地 AI：{'已连接（' + _rep_ai_status['local_model'] + '）' if _rep_ai_status['ollama_connected'] else '未连接（Ollama 未运行）'}"
         )
-        for m in ("八字", "紫微", "生肖", "姓名", "周易", "流派合参"):
+        for m in ("八字", "紫微", "生肖", "姓名", "周易", "流派合参", "每日运势"):
             st.markdown(f"- {m}：{'已计算' if modules.get(m) else '未计算'}")
     if citation_blocks:
         with st.expander("📍 引用原文定位", expanded=False):

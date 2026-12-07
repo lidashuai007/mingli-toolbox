@@ -91,6 +91,16 @@ class TestBuildReportMarkdown(unittest.TestCase):
         self.assertIn("## 引用来源", md)
         self.assertIn("**姓名**", md)
 
+    def test_daily_fortune_module_rendered(self):
+        md = report_utils.build_report_markdown({
+            "inputs": [],
+            "rules": {"每日运势": ["- 二十八宿值日：张宿（吉）测试歌诀"]},
+            "ai": {},
+            "modules": {"每日运势": True},
+        })
+        self.assertIn("### 每日运势 （规则生成）", md)
+        self.assertIn("二十八宿值日：张宿（吉）测试歌诀", md)
+
     def test_ziwei_decadal_report_lines(self):
         ziwei_result = {
             "decadalList": [
