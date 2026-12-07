@@ -11,6 +11,7 @@ from ziwei_render import (
     trine_opposite,
     ziwei_export_html,
     ziwei_html,
+    ziwei_yearly_grid_html,
     ziwei_yearly_trine_html,
 )
 
@@ -198,6 +199,29 @@ class TestDecadalListRows(unittest.TestCase):
         self.assertIn("迁移", html)
         self.assertIn("午", html)
         self.assertIn("子", html)
+
+    def test_yearly_grid_html_renders_cells(self):
+        result = {
+            "yearly": {
+                "heavenlyStem": "丙",
+                "earthlyBranch": "午",
+                "index": 4,
+                "palaceNames": [
+                    "财帛", "子女", "夫妻", "兄弟", "命宫", "父母",
+                    "福德", "田宅", "官禄", "仆役", "迁移", "疾厄",
+                ],
+                "mutagen": ["天同"],
+                "stars": [["流禄"], [], [], [], ["流羊"], [], [], [], [], [], [], []],
+            },
+            "palaces": [
+                {"name": "命宫", "earthlyBranch": "午", "majorStars": [], "minorStars": [], "adjectiveStars": []},
+            ],
+        }
+        html = ziwei_yearly_grid_html(result, "命宫")
+        self.assertIn("ziwei-grid", html)
+        self.assertIn("流年盘", html)
+        self.assertIn("命宫", html)
+        self.assertIn("流羊", html)
 
 
 if __name__ == "__main__":

@@ -66,6 +66,7 @@ from ai_layer import (
 from ziwei_render import (
     ziwei_html,
     ziwei_export_html,
+    ziwei_yearly_grid_html,
     trine_opposite,
     decadal_branch_for_age,
     decadal_list_rows,
@@ -4559,6 +4560,10 @@ if active_module == "🌀 紫微斗数":
                             st.markdown(
                                 f"- **{_name or _branch}（{_branch}）**：流耀 {_star_text}；本命 {_natal_text}"
                             )
+                        st.markdown(
+                            ziwei_yearly_grid_html(ziwei_result, liunian_sel),
+                            unsafe_allow_html=True,
+                        )
 
         if decadal_list:
             st.markdown('<div class="mystic-card" style="margin-top:12px;"><h4>大限流转（点击卡片聚焦宫位）</h4>', unsafe_allow_html=True)

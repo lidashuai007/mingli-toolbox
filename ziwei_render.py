@@ -269,6 +269,77 @@ def ziwei_yearly_trine_html(result, selected_palace_name=None):
     )
 
 
+def ziwei_yearly_grid_html(result, selected_palace_name=None):
+    """生成流年十二宫盘面网格（流耀 + 本命星曜对照）。"""
+    yearly = result.get("yearly") or {}
+    palace_names = yearly.get("palaceNames") or []
+    if not palace_names:
+        return ""
+    branches = yearly_palace_branches(result)
+    stars = yearly.get("stars") or []
+    index = yearly.get("index")
+    if selected_palace_name in palace_names:
+        sel_idx = palace_names.index(selected_palace_name)
+    elif isinstance(index, int) and 0 <= index < len(palace_names):
+        sel_idx = index
+    else:
+        return ""
+    sel_branch = branches.get(sel_idx)
+    highlight = set()
+    if sel_branch:
+        opposite, trines = trine_opposite(sel_branch)
+        highlight = {sel_branch, opposite, *[b for b in trines if b]}
+
+    name_by_branch = {br: palace_names[idx] for idx, br in branches.items()}
+    star_by_branch = {
+        br: ("、".join(stars[idx]) if idx < len(stars) and stars[idx] else "—")
+        for idx, br in branches.items()
+    }
+    natal_by_branch = {p["earthlyBranch"]: p for p in result.get("palaces", [])}
+
+    cells = []
+    for r in range(4):
+        for c in range(4):
+            key = (r, c)
+            if key in ZCENTER:
+                cells.append('<div class="zw-center"><div class="taiji">☯</div><div class="cap">流年盘</div></div>')
+                continue
+            branch = next((k for k, v in ZBRANCH.items() if v == key), "")
+            name = name_by_branch.get(branch)
+            if not name:
+                cells.append('<div class="zw-cell"></div>')
+                continue
+            star_text = star_by_branch.get(branch, "—")
+            natal = natal_by_branch.get(branch)
+            natal_major = ""
+            natal_minor = ""
+            if natal:
+                natal_major = "".join(
+                    star_pill(s["name"], s.get("mutagen") or "")
+                    for s in natal.get("majorStars", [])
+                )
+                natal_minor = " ".join(natal.get("minorStars", []))
+                adjective = " ".join(natal.get("adjectiveStars", []))
+                if adjective:
+                    natal_minor += (" · " + adjective)
+            classes = []
+            if branch == sel_branch:
+                classes.append("selected")
+            elif branch in highlight:
+                classes.append("trine")
+            extra = " ".join(classes)
+            mark = "（命）" if branch == sel_branch else ""
+            cells.append(
+                f'<div class="zw-cell {extra}"><div class="zw-head">'
+                f'<span class="zw-name">{name}{mark}</span>'
+                f'<span class="zw-gz">{branch}</span></div>'
+                f'<div class="zw-minor">流耀 {star_text}</div>'
+                f'<div class="zw-stars">{natal_major}</div>'
+                f'<div class="zw-minor">{natal_minor}</div></div>'
+            )
+    return f'<div class="ziwei-grid">{"".join(cells)}</div>'
+
+
 def ziwei_export_html(
     result,
     selected_branch=None,
@@ -302,6 +373,7 @@ def ziwei_export_html(
         decadal_html = ""
     trine_html = ziwei_trine_detail_html(result, selected_branch)
     yearly_html = ziwei_yearly_html(result)
+    yearly_grid_html = ziwei_yearly_grid_html(result, yearly_selected_name)
     yearly_trine_html = ziwei_yearly_trine_html(result, yearly_selected_name)
     highlight_note = ""
     if selected_branch or decadal_branch or mutagen_highlight:
@@ -346,6 +418,7 @@ h2{{color:#3a2f22;letter-spacing:2px;margin-top:28px}}
 {ziwei_html(result, selected_branch=selected_branch, show_decadal=True, decadal_branch=decadal_branch, mutagen_highlight=mutagen_highlight)}
 {trine_html}
 {yearly_html}
+{yearly_grid_html}
 {yearly_trine_html}
 {decadal_html}
 </body></html>"""
