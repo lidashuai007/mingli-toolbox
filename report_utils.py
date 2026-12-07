@@ -546,11 +546,33 @@ def build_report_html(snapshot, brief=False):
   .pill.on {{ background: rgba(47,125,99,.12); color: #2f7d63; }}
   .pill.off {{ background: rgba(138,123,99,.12); color: #8a7b63; }}
   footer {{ margin-top: 22px; text-align: center; color: #5f5748; font-size: 12px; letter-spacing: 1px; }}
+  .cover-page {{ display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; min-height: 72vh; }}
+  .cover-page .seal {{ width: 64px; height: 64px; font-size: 26px; margin-bottom: 18px; }}
+  .cover-title {{ font-size: 32px; letter-spacing: 6px; color: #3a2f22; margin: 0 0 10px; }}
+  .cover-meta {{ color: #8a7b63; font-size: 13px; letter-spacing: 1px; line-height: 2.1; }}
+  .cover-disclaimer {{ margin-top: 24px; color: #a04a1f; font-size: 12px; border-top: 1px dashed rgba(201,162,39,.35); padding-top: 14px; max-width: 560px; }}
+  .print-footer {{ display: none; }}
   @page {{ size: A4; margin: 12mm; }}
-  @media print {{ body {{ background: #fff; }} .page {{ margin: 0; box-shadow: none; border: none; }} .card {{ break-inside: avoid; }} }}
+  @media print {{
+    body {{ background: #fff; }}
+    .page {{ margin: 0 0 10mm; box-shadow: none; border: none; }}
+    .card {{ break-inside: avoid; }}
+    .cover-page {{ page-break-after: always; }}
+    .print-footer {{ display: block; position: fixed; bottom: 0; left: 0; right: 0; text-align: center; color: #8a7b63; font-size: 10px; letter-spacing: 1px; padding: 6px 0; background: #fff; }}
+  }}
 </style>
 </head>
 <body>
+<div class="page cover-page">
+  <div class="seal">命理</div>
+  <div class="cover-title">☯ 命理工具箱 · 综合报告</div>
+  <div class="cover-meta">
+    {_html_escape(variant)}<br/>
+    引擎版本 {ENGINE_VERSION}　·　数据结构版本 {SCHEMA_VERSION}<br/>
+    生成时间 {_html_escape(now)}
+  </div>
+  <div class="cover-disclaimer">本报告由本地规则生成，AI 生成内容已单独标注；仅供传统文化研究与娱乐参考，不构成任何决策建议。</div>
+</div>
 <div class="page">
   <header>
     <div class="seal">命理</div>
@@ -565,6 +587,7 @@ def build_report_html(snapshot, brief=False):
   {meta_html}
   <footer>本工具仅供传统文化研究与娱乐参考，不构成任何决策建议。</footer>
 </div>
+<div class="print-footer">命理工具箱 · 引擎 v{ENGINE_VERSION} · 数据结构 v{SCHEMA_VERSION} · 仅供传统文化参考，不构成决策建议</div>
 </body>
 </html>"""
     return html

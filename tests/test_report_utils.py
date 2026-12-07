@@ -181,6 +181,20 @@ class TestReportExport(unittest.TestCase):
         self.assertIn("<!doctype html>", content)
         self.assertIn("命理工具箱 · 综合报告", content)
 
+    def test_html_has_cover_page_and_print_footer(self):
+        html = report_utils.build_report_html({
+            "inputs": [("姓名", "测试")],
+            "rules": {"八字": ["四柱：甲子 乙丑 丙寅 丁卯"]},
+            "ai": {},
+            "modules": {"八字": True},
+        })
+        self.assertIn("cover-page", html)
+        self.assertIn("cover-title", html)
+        self.assertIn("print-footer", html)
+        self.assertIn("page-break-after: always", html)
+        self.assertIn(ENGINE_VERSION, html)
+        self.assertIn(str(SCHEMA_VERSION), html)
+
 
 if __name__ == "__main__":
     unittest.main()
