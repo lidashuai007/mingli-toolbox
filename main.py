@@ -3844,12 +3844,39 @@ if active_module == "📁 命例档案":
                                         f"二十八宿值日：{_df_xiu.get('name', '')}宿"
                                         f"（{_df_xiu.get('luck', '')}）{_df_xiu.get('song', '')}"
                                     )
+                                _df_zx = _df_ov.get("zhi_xing") or {}
+                                _df_ts = _df_ov.get("tian_shen") or {}
+                                _df_pz = _df_ov.get("pengzu") or {}
+                                if _df_zx.get("value") or _df_ts.get("name") or _df_pz.get("cite"):
+                                    _df_zx_info = _df_zx.get("info") or {}
+                                    _df_pz_gan = _df_pz.get("gan") or {}
+                                    _df_pz_zhi = _df_pz.get("zhi") or {}
+                                    st.markdown(
+                                        f"择日：建除 {_df_zx.get('value', '—')}"
+                                        f"（{_df_zx_info.get('吉凶', '—')}） · "
+                                        f"值日天神 {_df_ts.get('name', '—')}"
+                                        f"（{_df_ts.get('type', '—')}·{_df_ts.get('luck', '—')}） · "
+                                        f"彭祖百忌 {_df_pz_gan.get('text') or '—'}；{_df_pz_zhi.get('text') or '—'}"
+                                    )
+                                    _df_lu = _df_ov.get("day_lu") or {}
+                                    _df_nayin = _df_ov.get("day_na_yin") or {}
+                                    st.markdown(
+                                        f"日禄 {_df_lu.get('text') or '—'} · "
+                                        f"日纳音 {_df_nayin.get('text') or '—'} · "
+                                        f"冲生肖 {_df_ov.get('day_chong_shengxiao') or '—'} · "
+                                        f"日煞方 {_df_ov.get('day_sha') or '—'}"
+                                    )
                             if _df_animals:
-                                _df_chips = " ".join(
-                                    f"`{a.get('animal', '')}{a.get('rating', '')}`"
-                                    for a in _df_animals
-                                )
-                                st.markdown(_df_chips)
+                                _df_plan_cols = st.columns(3)
+                                for _i, _a in enumerate(_df_animals):
+                                    _p = _a.get("plan") or {}
+                                    _p_yi = "、".join(_p.get("yi") or []) or "—"
+                                    _p_ji = "、".join(_p.get("ji") or []) or "—"
+                                    with _df_plan_cols[_i % 3]:
+                                        st.markdown(
+                                            f"**{_a.get('animal', '')}**（{_a.get('rating', '')}）  \n"
+                                            f"宜：{_p_yi}  \n忌：{_p_ji}"
+                                        )
                     st.code(json.dumps(payload, ensure_ascii=False, indent=2), language="json")
                     e1, e2, e3 = st.columns(3)
                     new_name = e1.text_input("姓名", value=row["name"] or "", key=f"prof_name_{row['id']}")

@@ -232,6 +232,8 @@ class TestStreamlitRegression(unittest.TestCase):
             markdown_values = [m.value for m in at.markdown]
             self.assertTrue(any("运势快照" in v for v in markdown_values))
             self.assertTrue(any("日柱" in v for v in markdown_values))
+            self.assertTrue(any("择日：" in v for v in markdown_values))
+            self.assertTrue(any("宜：" in v and "忌：" in v for v in markdown_values))
         finally:
             db.delete_history(hid)
 
