@@ -28,6 +28,12 @@ class TestDailyFortune(unittest.TestCase):
         self.assertEqual(daily_fortune.animal_daily("鸡", "卯")["rating"], "凶")
         self.assertEqual(daily_fortune.animal_daily("兔", "卯")["rating"], "吉")
 
+    def test_animal_daily_has_citation(self):
+        dog = daily_fortune.animal_daily("狗", "卯")
+        self.assertIn("六合", dog["cite"])
+        rooster = daily_fortune.animal_daily("鸡", "卯")
+        self.assertIn("沖", rooster["cite"])
+
     def test_daily_fortune_has_twelve_animals(self):
         result = daily_fortune.daily_fortune()
         self.assertEqual(len(result["animals"]), 12)

@@ -167,6 +167,8 @@ class TestStreamlitRegression(unittest.TestCase):
         self.assertTrue(any("十二生肖" in v for v in markdown_values))
         self.assertTrue(any("今日黄历宜忌" in v for v in markdown_values))
         self.assertTrue(any("日柱" in v for v in markdown_values))
+        self.assertTrue(any("古籍佐证" in v for v in markdown_values))
+        self.assertTrue(any("依据" in v for v in markdown_values))
 
     def test_daily_fortune_save_to_profile(self):
         db.init_db()

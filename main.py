@@ -3342,10 +3342,23 @@ if active_module == "🌅 每日运势":
                   <div style="margin:6px 0;">{_fortune_chip(item['rating'])}</div>
                   <div style="color:#5c5240;font-size:12px;line-height:1.7;min-height:34px;">{item['advice']}</div>
                   <div style="margin-top:6px;color:#8a6d1f;font-size:11px;">{item['lucky']}</div>
+                  <div style="margin-top:4px;color:#a89a7a;font-size:11px;">依据：{item['cite']}</div>
                 </div>
                 """,
                 unsafe_allow_html=True,
             )
+
+    st.markdown("#### 📚 古籍佐证")
+    st.caption("每日吉凶由「日支 vs 生肖支」的合冲刑害破关系推算；下方按关系词检索本地古籍原文，供核对依据。")
+    with st.expander("六合 / 三合 / 冲 / 刑 / 害 / 破 · 原文出处", expanded=False):
+        for _rel_name in ("六合", "三合", "相冲", "相刑", "相害", "相破"):
+            _rel_hits = db.rank_classic_hits(db.search_classics(_rel_name, context_chars=40))
+            if not _rel_hits:
+                continue
+            _rel_book = _rel_hits[0]["book"]
+            _rel_item = _rel_hits[0]["items"][0]
+            st.markdown(f"**{_rel_name}** · 《{_rel_book}》·{_rel_item['title']}")
+            st.markdown(f"> {_rel_item['snippet']}")
 
     save_df_col, _ = st.columns([1, 2])
     if save_df_col.button("💾 保存此日运势为命例", width="stretch", key="daily_fortune_save"):

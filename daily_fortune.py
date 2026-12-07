@@ -52,12 +52,18 @@ WX_LUCKY = {
 }
 
 RELATIONS = {
-    "六合": {"score": 2, "label": "大吉", "text": "人缘和顺，合作、洽谈、感情皆宜，宜主动推进重要事务。"},
-    "三合": {"score": 1, "label": "吉", "text": "贵人相助、气场顺畅，适合推进计划、拜访与签约。"},
-    "相冲": {"score": -3, "label": "凶", "text": "气场对冲、变动较大，宜守不宜攻，避免重要决策与长途出行。"},
-    "相刑": {"score": -2, "label": "小凶", "text": "易生口舌是非与情绪摩擦，谨言慎行，少论是非。"},
-    "相害": {"score": -2, "label": "小凶", "text": "注意误会、小人或沟通不畅，重要事项再三确认。"},
-    "相破": {"score": -1, "label": "平偏阻", "text": "小有阻滞、细节易出岔，耐心处理即可化解。"},
+    "六合": {"score": 2, "label": "大吉", "text": "人缘和顺，合作、洽谈、感情皆宜，宜主动推进重要事务。",
+            "cite": "《三命通會·論支元六合》"},
+    "三合": {"score": 1, "label": "吉", "text": "贵人相助、气场顺畅，适合推进计划、拜访与签约。",
+            "cite": "《三命通會·論支元三合》"},
+    "相冲": {"score": -3, "label": "凶", "text": "气场对冲、变动较大，宜守不宜攻，避免重要决策与长途出行。",
+            "cite": "《淵海子平·論沖》"},
+    "相刑": {"score": -2, "label": "小凶", "text": "易生口舌是非与情绪摩擦，谨言慎行，少论是非。",
+            "cite": "《淵海子平·論刑》"},
+    "相害": {"score": -2, "label": "小凶", "text": "注意误会、小人或沟通不畅，重要事项再三确认。",
+            "cite": "《淵海子平·論害》"},
+    "相破": {"score": -1, "label": "平偏阻", "text": "小有阻滞、细节易出岔，耐心处理即可化解。",
+            "cite": "《三命通會·論破》"},
 }
 
 ANIMAL_ORDER = ["鼠", "牛", "虎", "兔", "龙", "蛇", "马", "羊", "猴", "鸡", "狗", "猪"]
@@ -102,6 +108,7 @@ def animal_daily(animal, day_zhi):
     score = sum(defn["score"] for _name, defn in rels)
     rating, advice = _rating_from_score(score)
     lucky = SHENGXIAO_FULL.get(animal, {}).get("幸运", "")
+    cites = "、".join(sorted({defn["cite"] for _name, defn in rels})) or "—"
     return {
         "animal": animal,
         "zhi": zhi,
@@ -112,6 +119,7 @@ def animal_daily(animal, day_zhi):
         "score": score,
         "relations": [name for name, _defn in rels] or ["无"],
         "relation_text": "、".join(defn["text"] for _name, defn in rels) or "与今日日支无特殊冲合关系，运势平稳。",
+        "cite": cites,
         "lucky": lucky,
     }
 
