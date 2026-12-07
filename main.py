@@ -2729,6 +2729,10 @@ if "active_module" not in st.session_state:
 if st.session_state["active_module"] not in MODULE_LABELS:
     st.session_state["active_module"] = "🏠 首页总览"
 
+if st.session_state.get("_pending_nav"):
+    st.session_state["active_module"] = st.session_state["_pending_nav"]
+    st.session_state["_nav_seg"] = st.session_state.pop("_pending_nav")
+
 
 def _nav_commit():
     st.session_state["active_module"] = st.session_state["_nav_seg"]
@@ -3809,6 +3813,16 @@ if active_module == "📁 命例档案":
                 if has_form and h4.button("📥 载入排盘", key=f"prof_load_{row['id']}", width="stretch"):
                     st.session_state["_pending_form"] = payload.get("form")
                     st.rerun()
+                elif row["module"] == "每日运势":
+                    if h4.button("📅 查看此日", key=f"prof_open_daily_{row['id']}", width="stretch"):
+                        _saved_date = (payload.get("overview") or {}).get("date")
+                        try:
+                            _parsed_date = datetime.date.fromisoformat(str(_saved_date))
+                        except (TypeError, ValueError):
+                            _parsed_date = datetime.date.today()
+                        st.session_state["daily_fortune_date"] = _parsed_date
+                        st.session_state["_pending_nav"] = "🌅 每日运势"
+                        st.rerun()
                 if h5.button(
                     "📤 恢复" if row.get("archived") else "📦 归档",
                     key=f"prof_arch_{row['id']}",

@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 import os
 import sys
+import datetime
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -234,6 +235,42 @@ class TestStreamlitRegression(unittest.TestCase):
             self.assertTrue(any("日柱" in v for v in markdown_values))
             self.assertTrue(any("择日：" in v for v in markdown_values))
             self.assertTrue(any("宜：" in v and "忌：" in v for v in markdown_values))
+        finally:
+            db.delete_history(hid)
+
+    def test_profile_daily_fortune_open_by_date(self):
+        db.init_db()
+        target = datetime.date(2026, 12, 5)
+        fortune = daily_fortune.daily_fortune(target)
+        hid = db.save_history(
+            "每日运势",
+            {
+                "schema_version": 1,
+                "engine_version": "0.1.0",
+                "module": "每日运势",
+                "date": fortune["overview"]["date"],
+                "overview": fortune["overview"],
+                "animals": fortune["animals"],
+            },
+            name="每日运势 指定日",
+            category="每日运势",
+            note="一键回填测试",
+            tags=["每日运势"],
+        )
+        try:
+            at = self._fresh_app()
+            at.session_state["active_module"] = "📁 命例档案"
+            at.run()
+            self.assertEqual(len(at.exception), 0)
+            open_btn = at.get_by_key(f"prof_open_daily_{hid}")
+            self.assertIsNotNone(open_btn)
+            open_btn.click()
+            at.run()
+            self.assertEqual(len(at.exception), 0)
+            self.assertEqual(at.session_state["active_module"], "🌅 每日运势")
+            date_input = at.get_by_key("daily_fortune_date")
+            self.assertIsNotNone(date_input)
+            self.assertEqual(date_input.value, target)
         finally:
             db.delete_history(hid)
 
