@@ -5089,6 +5089,7 @@ if active_module == "📜 古书合参":
                 st.markdown("</div>", unsafe_allow_html=True)
 
                 st.markdown('<div style="height:8px"></div>', unsafe_allow_html=True)
+                _cite_copy_seq = 0
                 for entry in ranked:
                     book = entry["book"]
                     items = entry["items"]
@@ -5119,6 +5120,15 @@ if active_module == "📜 古书合参":
                                     f"- {classics_export.mark_highlight(item['snippet'])}",
                                     unsafe_allow_html=True,
                                 )
+                            _cite_copy_seq += 1
+                            st.html(
+                                report_utils.copy_button_html(
+                                    classics_export.citation_block(book, title, group_items),
+                                    label="📋 复制本章引用",
+                                    button_id=f"cite_copy_{_cite_copy_seq}",
+                                ),
+                                unsafe_allow_javascript=True,
+                            )
                     if len(title_groups) > 5:
                         with st.expander(f"展开全部 {len(title_groups)} 个章节/条目"):
                             for title, group_items in title_groups.items():
@@ -5128,6 +5138,15 @@ if active_module == "📜 古书合参":
                                         f"- {classics_export.mark_highlight(item['snippet'])}",
                                         unsafe_allow_html=True,
                                     )
+                                _cite_copy_seq += 1
+                                st.html(
+                                    report_utils.copy_button_html(
+                                        classics_export.citation_block(book, title, group_items),
+                                        label="📋 复制本章引用",
+                                        button_id=f"cite_copy_{_cite_copy_seq}",
+                                    ),
+                                    unsafe_allow_javascript=True,
+                                )
                     st.markdown("</div>", unsafe_allow_html=True)
 
                 job = st.session_state.get("ai_job")

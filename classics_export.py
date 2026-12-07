@@ -149,6 +149,19 @@ def mark_highlight(snippet):
     return re.sub(r"\*\*(.+?)\*\*", r"<mark>\1</mark>", escaped)
 
 
+def citation_text(item):
+    """把单条命中整理成「《书名》·章节：原文」的引用文本（去除高亮标记）。"""
+    book = item.get("book", "")
+    title = item.get("title", "")
+    snippet = (item.get("snippet") or "").replace("**", "")
+    return f"《{book}》·{title}：{snippet}"
+
+
+def citation_block(book, title, items):
+    """把同一章节的多条命中整理成多行引用文本，方便一键复制。"""
+    return "\n".join(citation_text(item) for item in items)
+
+
 def ranked_hits_to_cited_markdown(ranked, query=""):
     """生成带编号引用角标 + 文末引用出处清单的合参 Markdown。"""
     lines = ["# 古书合参检索结果（引用版）", ""]

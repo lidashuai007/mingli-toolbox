@@ -8,6 +8,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from classics_export import (
     classify_classic_hits,
     mark_highlight,
+    citation_text,
+    citation_block,
     ranked_hits_to_csv,
     ranked_hits_to_markdown,
     ranked_hits_to_detailed_markdown,
@@ -65,6 +67,25 @@ class TestClassicsExport(unittest.TestCase):
         result = mark_highlight("<b>**傷官**</b>")
         self.assertIn("&lt;b&gt;", result)
         self.assertIn("<mark>傷官</mark>", result)
+
+    def test_citation_text_strips_highlight(self):
+        item = {"book": "淵海子平", "title": "論傷官", "snippet": "**傷官**見官為禍"}
+        self.assertEqual(
+            citation_text(item),
+            "《淵海子平》·論傷官：傷官見官為禍",
+        )
+
+    def test_citation_block_joins_items(self):
+        book = "淵海子平"
+        title = "論傷官"
+        items = [
+            {"book": book, "title": title, "snippet": "**傷官**見官為禍"},
+            {"book": book, "title": title, "snippet": "又見**傷官**"},
+        ]
+        text = citation_block(book, title, items)
+        self.assertIn("《淵海子平》·論傷官：傷官見官為禍", text)
+        self.assertIn("《淵海子平》·論傷官：又見傷官", text)
+        self.assertEqual(text.count("\n"), 1)
 
     def test_cited_markdown_has_citations(self):
         md = ranked_hits_to_cited_markdown(self.ranked, query="伤官")

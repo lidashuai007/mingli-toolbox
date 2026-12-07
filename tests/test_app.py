@@ -264,6 +264,20 @@ class TestStreamlitRegression(unittest.TestCase):
         button_labels = {b.label for b in self.at.button}
         self.assertIn("🔍 搜索 / 确认", button_labels)
 
+    def test_classics_citation_copy_button_after_search(self):
+        at = self._fresh_app()
+        at.session_state["active_module"] = "📜 古书合参"
+        at.session_state["classics_query"] = "伤官"
+        at.run()
+        self.assertEqual(len(at.exception), 0)
+        submit_buttons = [b for b in at.button if b.label == "🔍 搜索 / 确认"]
+        self.assertTrue(submit_buttons)
+        submit_buttons[0].click()
+        at.run()
+        self.assertEqual(len(at.exception), 0)
+        html_values = [h.value for h in at.html]
+        self.assertTrue(any("复制本章引用" in v for v in html_values))
+
     def test_ai_grounding_block_present(self):
         self._activate("🀄 八字排盘")
         self.at.session_state["bazi_ai_messages"] = [
