@@ -121,6 +121,8 @@ class TestStreamlitRegression(unittest.TestCase):
             "流派合参",
             "周易",
             "二十八宿值日",
+            "建除值神",
+            "彭祖百忌",
             "流年三方四正",
         ):
             self.assertIn(expected, joined)

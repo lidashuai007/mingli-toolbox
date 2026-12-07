@@ -3049,10 +3049,23 @@ def _ensure_full_report_data():
         f"- 吉神：{'、'.join(_df_ov['jishen']) or '无'}；凶煞：{'、'.join(_df_ov['xiongsha']) or '无'}",
         f"- 神煞方位：{'、'.join(f'{_k} {_v}' for _k, _v in _df_ov['positions'].items() if _v)}",
         f"- 二十八宿值日：{_df_ov['xiu']['name']}宿（{_df_ov['xiu']['luck']}）{_df_ov['xiu']['song']}",
+        f"- 建除值神：{_df_ov['zhi_xing']['value']}（{_df_ov['zhi_xing']['info'].get('吉凶', '—')}）"
+        f"{_df_ov['zhi_xing']['info'].get('说', '')}",
+        f"- 值日天神：{_df_ov['tian_shen']['name']}（{_df_ov['tian_shen']['type']}·"
+        f"{_df_ov['tian_shen']['luck']}）{_df_ov['tian_shen']['info'].get('说', '')}",
+        f"- 彭祖百忌：{_df_ov['pengzu']['gan']['text']}；{_df_ov['pengzu']['zhi']['text']}",
+        f"- 日禄：{_df_ov['day_lu']['text']}；日纳音：{_df_ov['day_na_yin']['text']}；"
+        f"冲生肖：{_df_ov['day_chong_shengxiao']}；日煞方：{_df_ov['day_sha']}",
         "- 十二生肖逐日运势：",
     ]
     for _a in fortune["animals"]:
-        daily_fortune_lines.append(f"  - {_a['animal']}（{_a['rating']}）{_a['advice']}")
+        _plan = _a.get("plan") or {}
+        _plan_yi = "、".join(_plan.get("yi") or []) or "无"
+        _plan_ji = "、".join(_plan.get("ji") or []) or "无"
+        daily_fortune_lines.append(
+            f"  - {_a['animal']}（{_a['rating']}）{_a['advice']}；"
+            f"宜：{_plan_yi}；忌：{_plan_ji}"
+        )
 
     if _last_classics.get("query"):
         _classics_books = _last_classics.get("books") or []
