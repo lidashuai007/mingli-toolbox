@@ -501,14 +501,14 @@ div[data-testid="stMetricValue"] {
     font-weight: 700;
     line-height: 1.1;
     margin: 6px 0 2px;
-    font-family: "STSong", "SimSun", "Noto Serif SC", serif;
+    font-family: "SimSun", "Songti SC", "Noto Serif SC", "Source Han Serif SC", serif;
     text-shadow: 0 0 14px rgba(176,58,46,0.06);
 }
 .pillar-zhi {
     font-size: 40px;
     font-weight: 500;
     line-height: 1.1;
-    font-family: "STSong", "SimSun", "Noto Serif SC", serif;
+    font-family: "SimSun", "Songti SC", "Noto Serif SC", "Source Han Serif SC", serif;
     text-shadow: 0 0 14px rgba(176,58,46,0.06);
 }
 .pillar-meta {
@@ -574,7 +574,7 @@ div[data-testid="stMetricValue"] {
     font-size: 46px;
     font-weight: 700;
     line-height: 1.1;
-    font-family: "STSong","SimSun","Noto Serif SC",serif;
+    font-family: "SimSun","Songti SC","Noto Serif SC","Source Han Serif SC",serif;
 }
 .lp-center-ming { color: #8a6d1f; font-size: 12px; margin-top: 4px; }
 
@@ -1001,7 +1001,7 @@ div[data-testid="stFormSubmitButton"] button[kind="primary"]:hover {
     color:#fff8ef;
     border-radius:10px;
     box-shadow:0 6px 14px rgba(176,58,46,.22);
-    font-family:"STSong","SimSun","Noto Serif SC",serif;
+    font-family:"SimSun","Songti SC","Noto Serif SC","Source Han Serif SC",serif;
     font-size:22px;
     letter-spacing:5px;
 }
@@ -1048,7 +1048,7 @@ div[data-testid="stFormSubmitButton"] button[kind="primary"]:hover {
 .hero-pillar b {
     font-size:20px;
     line-height:1;
-    font-family:"STSong","SimSun","Noto Serif SC",serif;
+    font-family:"SimSun","Songti SC","Noto Serif SC","Source Han Serif SC",serif;
 }
 .hero-pillar b + b {
     font-size:17px;
@@ -1146,6 +1146,15 @@ h4 {
 }
 .st-key-_nav_seg [role="radiogroup"] {
     gap: 3px;
+    flex-wrap: wrap;
+}
+.st-key-_nav_seg [role="radiogroup"] > label,
+.st-key-_nav_seg [role="radiogroup"] > div {
+    flex: 1 1 0;
+    min-width: max-content;
+}
+.st-key-_nav_seg [role="radiogroup"] button[data-variant="segmented_control"] {
+    width: 100%;
 }
 button[data-variant="segmented_control"] {
     border: none !important;
