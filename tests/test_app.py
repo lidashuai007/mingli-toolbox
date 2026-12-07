@@ -27,6 +27,16 @@ class TestStreamlitRegression(unittest.TestCase):
             default_timeout=240,
         )
 
+    def _fresh_report_app(self, name="李四", extra_state=None):
+        at = self._fresh_app()
+        at.session_state["active_module"] = "📋 综合报告"
+        if name:
+            at.session_state["name_input"] = name
+        for key, value in (extra_state or {}).items():
+            at.session_state[key] = value
+        at.run()
+        return at
+
     def test_no_exceptions(self):
         self.assertEqual(len(self.at.exception), 0)
 
@@ -88,6 +98,32 @@ class TestStreamlitRegression(unittest.TestCase):
         self.assertTrue(any("四柱：" in v for v in markdown_values))
         expander_labels = {e.label for e in self.at.expander}
         self.assertTrue(any(label.startswith("报告·") for label in expander_labels))
+
+    def test_report_full_sections_present(self):
+        at = self._fresh_report_app()
+        self.assertEqual(len(at.exception), 0)
+        markdown_values = [m.value for m in at.markdown]
+        joined = "\n".join(markdown_values)
+        for expected in ("流年逐年详批", "三才五格", "流派合参", "引用原文定位", "周易"):
+            self.assertIn(expected, joined)
+
+    def test_report_zhouyi_without_gua_has_prompt(self):
+        at = self._fresh_report_app()
+        self.assertEqual(len(at.exception), 0)
+        markdown_values = [m.value for m in at.markdown]
+        self.assertTrue(any("未起卦" in v for v in markdown_values))
+
+    def test_report_zhouyi_with_gua_includes_result(self):
+        from ichingshifa import ichingshifa
+
+        ic = ichingshifa.Iching()
+        code = "777777"
+        details = ic.mget_bookgua_details(code)
+        at = self._fresh_report_app(extra_state={"gua_code": code, "gua_details": details})
+        self.assertEqual(len(at.exception), 0)
+        markdown_values = [m.value for m in at.markdown]
+        self.assertTrue(any("本卦 / 之卦" in v for v in markdown_values))
+        self.assertFalse(any("未起卦" in v for v in markdown_values))
 
     def test_liunian_table_has_detailed_plain_text(self):
         self._activate("🀄 八字排盘")

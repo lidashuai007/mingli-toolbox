@@ -2744,14 +2744,31 @@ st.segmented_control(
 active_module = st.session_state["active_module"]
 
 
-def _ensure_report_results():
-    """综合报告进入时，若四大模块结果缺失或输入已变化，则补算并写入 session_state。"""
+def _citation_block_lines(blocks):
+    """把引用定位块整理成报告可直接展示的行。"""
+    lines = []
+    for module, keyword, ranked in blocks:
+        lines.append(f"【{module}】检索词「{keyword}」")
+        for entry in ranked[:2]:
+            lines.append(f"- 《{entry['book']}》 · 权重 {entry['score']}")
+            for item in entry["items"][:2]:
+                lines.append(f"  - {item['title']}：{item['snippet']}")
+    return lines
+
+
+def _ensure_full_report_data():
+    """综合报告进入时自动重算全量结果并缓存；不依赖先访问哪个页签。"""
+    target_year = datetime.date.today().year
+    name_stroke = st.session_state.get("name_stroke_system", "简体笔画")
+    name_school = st.session_state.get("name_wuxing_school", "手工校订")
+    gua_code = st.session_state.get("gua_code", "")
     _fp = (
         solar.getYear(), solar.getMonth(), solar.getDay(), h_used, gender_code,
-        (name or "").strip(), zi_time_mode,
+        (name or "").strip(), zi_time_mode, tz_label, use_true_solar, longitude,
+        cal_type, is_leap_month, gua_code, name_stroke, name_school, target_year,
     )
-    if st.session_state.get("_report_fp") == _fp and "rp_bazi" in st.session_state:
-        return
+    if st.session_state.get("_full_report_fp") == _fp and st.session_state.get("full_report"):
+        return st.session_state["full_report"]
 
     pairs = [(year_gan, year_zhi), (month_gan, month_zhi), (day_gan, day_zhi), (time_gan, time_zhi)]
     strength = analyze_strength(pairs, day_gan)
@@ -2762,57 +2779,354 @@ def _ensure_report_results():
     for gan, zhi in pairs:
         counts[GAN_WUXING[gan]] += 1
         counts[ZHI_WUXING[zhi]] += 1
-    dayun_preview = []
+    pillar_relations = compute_pillar_relations(pairs)
+
+    shishen_map = {
+        "year": eight.getYearShiShenGan(),
+        "month": eight.getMonthShiShenGan(),
+        "day": "日主",
+        "time": eight.getTimeShiShenGan(),
+    }
+    nayin = {
+        "year": eight.getYearNaYin(),
+        "month": eight.getMonthNaYin(),
+        "day": eight.getDayNaYin(),
+        "time": eight.getTimeNaYin(),
+    }
+    hide = {
+        "year": eight.getYearHideGan(),
+        "month": eight.getMonthHideGan(),
+        "day": eight.getDayHideGan(),
+        "time": eight.getTimeHideGan(),
+    }
+    dishi = {
+        "year": eight.getYearDiShi(),
+        "month": eight.getMonthDiShi(),
+        "day": eight.getDayDiShi(),
+        "time": eight.getTimeDiShi(),
+    }
+    xunkong = {
+        "year": eight.getYearXunKong(),
+        "month": eight.getMonthXunKong(),
+        "day": eight.getDayXunKong(),
+        "time": eight.getTimeXunKong(),
+    }
+    pillar_titles = ["年柱", "月柱", "日柱", "时柱"]
+    pillar_keys = ["year", "month", "day", "time"]
+    pillar_parts = []
+    for title, key, (g, z) in zip(pillar_titles, pillar_keys, pairs):
+        pillar_parts.append(
+            f"{title}{g}{z}（{shishen_map[key]}）藏干{'、'.join(hide[key]) or '无'} "
+            f"纳音{nayin[key]} 长生{dishi[key]} 旬空{xunkong[key]}"
+        )
+    bazi_lines = [
+        f"- 四柱：{'　'.join(g + z for g, z in pairs)}",
+        "  - " + "；".join(pillar_parts),
+        f"- 命宫 / 胎元 / 身宫：{eight.getMingGong()} / {eight.getTaiYuan()} / {eight.getShenGong()}",
+        "- 五行能量：" + "、".join(f"{w} {counts[w]}" for w in WX_ORDER),
+        f"- 日主强弱：{strength['level']}（同党占比 {strength['ratio'] * 100:.0f}%）",
+        "  - " + STRENGTH_LEVELS.get(strength["level"], ""),
+        "  - " + WUXING.get(GAN_WUXING[day_gan], ""),
+        f"- 喜用神：{'、'.join(xishen['favorite_list'])}；忌神：{'、'.join(xishen['avoid_list'])}",
+        "  - " + xishen["explain"],
+        "  - " + XISHEN_RULES.get(GAN_WUXING[day_gan], {}).get("解释", ""),
+        f"- 格局：{geju['name']}（{geju['meaning']}）",
+    ]
+    if shensha:
+        shensha_parts = [
+            f"{it['name']}（{'、'.join(it['positions'])}）{it['meaning']}"
+            for it in shensha
+        ]
+        bazi_lines.append("- 神煞：" + "；".join(shensha_parts))
+    else:
+        bazi_lines.append("- 神煞：无")
+    if pillar_relations:
+        bazi_lines.append("- 四柱合冲刑害：")
+        bazi_lines.extend(f"  - {rel}" for rel in pillar_relations)
+    else:
+        bazi_lines.append("- 四柱合冲刑害：四柱之间无明显合冲刑害。")
+
+    yun = None
     try:
         yun = eight.getYun(gender_code)
+    except Exception:
+        yun = None
+    if yun:
+        bazi_lines.append(
+            f"- 大运走势：起运 {yun.getStartYear()}年{yun.getStartMonth()}月{yun.getStartDay()}日"
+        )
         for dy in yun.getDaYun():
             gz = dy.getGanZhi()
             if not gz:
                 continue
             info = dayun_summary(day_gan, gz, xishen)
-            dayun_preview.append(f"{dy.getStartYear()}–{dy.getEndYear()} {gz} {info['text']}")
-    except Exception:
-        dayun_preview = []
-    pillar_relations = compute_pillar_relations(pairs)
-    st.session_state["rp_bazi"] = {
-        "pairs": pairs,
-        "strength": strength,
-        "xishen": xishen,
-        "geju": geju,
-        "shensha": shensha,
-        "counts": counts,
-        "dayun_preview": dayun_preview,
-        "pillar_relations": pillar_relations,
-    }
-
-    animal = ZHI_ANIMAL[year_zhi]
-    zhi = SHENGXIAO[animal][0]
-    st.session_state["rp_shengxiao"] = {
-        "animal": animal,
-        "zhi": zhi,
-        "element": SHENGXIAO[animal][1],
-        "desc": SHENGXIAO[animal][2],
-        "att": zhi_atts[zhi],
-    }
+            bazi_lines.append(f"  - {dy.getStartYear()}–{dy.getEndYear()} {gz}：{info['text']}")
+        bazi_lines.append("- 流年逐年详批：")
+        for dy in yun.getDaYun():
+            gz = dy.getGanZhi()
+            if not gz:
+                continue
+            for ln in dy.getLiuNian():
+                detail = year_luck_details(day_gan, ln.getGanZhi(), xishen, day_zhi=day_zhi)
+                bazi_lines.append(
+                    f"  - {ln.getYear()}（{ln.getAge()}岁）{ln.getGanZhi()} "
+                    f"{detail['十神']}/{detail['五行']}/{detail['喜忌']}：{detail['提示']}"
+                )
+    else:
+        bazi_lines.append("- 大运走势：未计算")
+    fav_guide = []
+    for wx in xishen["favorite_list"]:
+        g = WUXING_GUIDE.get(wx)
+        if g:
+            fav_guide.append(
+                f"{wx}（颜色{g['颜色']}｜方位{g['方位']}｜数字{g['数字']}｜"
+                f"行业{g['行业']}｜季节{g['季节']}）：宜{g['趋']}；忌{g['避']}"
+            )
+    bazi_lines.append("- 趋吉避凶 · 实用建议：")
+    bazi_lines.extend(f"  - {line}" for line in fav_guide)
+    local_reading = build_local_bazi_reading(gender, day_gan, strength, xishen, geju, shensha)
+    bazi_lines.append("- 本地白话解读：")
+    bazi_lines.extend(f"  - {para.strip()}" for para in local_reading.split("\n\n") if para.strip())
 
     ziwei_result, ziwei_err = run_ziwei(
         solar.getYear(), solar.getMonth(), solar.getDay(), h_used, gender_code,
-        target_year=datetime.date.today().year,
+        target_year=target_year,
     )
-    st.session_state["rp_ziwei"] = ziwei_result if not ziwei_err else None
+    ziwei_lines = None
+    if ziwei_err:
+        ziwei_lines = [f"- 紫微排盘失败：{ziwei_err}"]
+    elif ziwei_result:
+        shen_palace = palace_by_flag(ziwei_result, "isBodyPalace")
+        ji_count, sha_count = count_ji_sha(ziwei_result)
+        ziwei_lines = [
+            f"- 五行局：{ziwei_result.get('fiveElementsClass') or '—'}；"
+            f"命主：{ziwei_result.get('soul') or '—'}；身主：{ziwei_result.get('body') or '—'}",
+            f"- 农历四柱：{ziwei_result.get('chineseDate') or '—'}；"
+            f"生肖 / 星座：{ziwei_result.get('zodiac','')} / {ziwei_result.get('sign','')}",
+            f"- 身宫：{(shen_palace or {}).get('name', '—')}",
+            f"- 六吉六煞：六吉约 {ji_count} 颗，六煞约 {sha_count} 颗",
+        ]
+        for p in ziwei_result.get("palaces", []):
+            stem = p.get("heavenlyStem", "")
+            branch = p.get("earthlyBranch", "")
+            detail = "；".join(_palace_star_lines(p))
+            ziwei_lines.append(f"  - {p.get('name', '')}（{stem}{branch}）：{detail}")
+        muts = collect_mutagen(ziwei_result)
+        ziwei_lines.append("- 四化：" + ("；".join(muts) if muts else "无"))
+        for d in ziwei_result.get("decadalList") or []:
+            rows = decadal_list_rows(ziwei_result)
+            row = next((r for r in rows if r["palaceName"] == d.get("palaceName") and r["gz"] == f"{d.get('heavenlyStem','')}{d.get('earthlyBranch','')}"), None)
+            year_text = f"{row['age']}岁（{row['year']}）" if row else "—"
+            ziwei_lines.append(
+                f"  - 大限 {d.get('palaceName','')} {d.get('heavenlyStem','')}{d.get('earthlyBranch','')} "
+                f"{year_text}：{ziwei_analysis.decadal_plain(ziwei_result, d)}"
+            )
+        yearly = ziwei_result.get("yearly") or {}
+        liunian_age = int(target_year) - solar.getYear() + 1
+        ziwei_lines.append(
+            f"- 流年盘：{ziwei_analysis.yearly_plain(ziwei_result, target_year, liunian_age)}"
+        )
 
+    animal = ZHI_ANIMAL[year_zhi]
+    sx_zhi = SHENGXIAO[animal][0]
+    att = zhi_atts[sx_zhi]
+    shengxiao_lines = [
+        f"- 生肖：{animal}（年支 {sx_zhi} · 五行 {SHENGXIAO[animal][1]}）",
+        f"- 详解：{SHENGXIAO[animal][2]}",
+    ]
+    for aspect, content in SHENGXIAO_FULL.get(animal, {}).items():
+        shengxiao_lines.append(f"  - {aspect}：{content}")
+    shengxiao_lines.append(
+        f"- 相合：三合 {_sx_report_names(att.get('合'))}；六合 {_sx_report_names(att.get('六'))}；"
+        f"三会 {_sx_report_names(att.get('会'))}"
+    )
+    shengxiao_lines.append(
+        f"- 冲刑害破：冲 {_sx_report_names(att.get('冲'))}；刑 {_sx_report_names(att.get('刑'))}；"
+        f"被刑 {_sx_report_names(att.get('被刑'))}；害 {_sx_report_names(att.get('害'))}；"
+        f"破 {_sx_report_names(att.get('破'))}"
+    )
+
+    name_lines = None
     if (name or "").strip():
-        name_analysis = analyze_name(name, xishen, stroke_system="简体笔画", wuxing_school="手工校订")
-        st.session_state["rp_name"] = {
-            "name": name,
-            "stroke_system": "简体笔画",
-            "wuxing_school": "手工校订",
-            "analysis": name_analysis,
-        }
-    else:
-        st.session_state["rp_name"] = None
+        name_analysis = analyze_name(name, xishen, stroke_system=name_stroke, wuxing_school=name_school)
+        name_lines = [
+            f"- 姓名：{name}（{name_stroke} · 五行流派 {name_school}）",
+            f"- 结构：姓氏「{name_analysis['surname']}」"
+            f"（{'复姓' if name_analysis['surname_len'] == 2 else '单姓'}）名字「{name_analysis['given'] or '—'}」",
+            "- 拆字五行：",
+        ]
+        for r in name_analysis["rows"]:
+            name_lines.append(
+                f"  - {r['字']}（部首 {r.get('部首', '—')} · 五行 {r['五行']} · "
+                f"笔画 {r['笔画']}）{r['关系']}：{r['说明']}"
+            )
+        if name_analysis.get("wuge"):
+            wuge_parts = []
+            for key, val in name_analysis["wuge"].items():
+                luck = wuge_luck(val)
+                wuge_parts.append(
+                    f"{key}{val}（{luck['label'] if luck else '未收录'}）"
+                )
+            name_lines.append("- 三才五格：" + "　".join(wuge_parts))
+        else:
+            name_lines.append("- 三才五格：未收录（部分用字笔画未收录或字数不符合常见结构，不强行推算）")
+        name_lines.append(f"- 结论：{name_analysis['overall']}")
+        if name_analysis.get("warnings"):
+            name_lines.append("- 提示：" + "；".join(name_analysis["warnings"]))
+        suggestions = name_suggestions(
+            name_analysis["chars"], xishen["favorite_list"], xishen["avoid_list"],
+            name_stroke, name_school, limit=16,
+        )
+        if suggestions:
+            name_lines.append(
+                "- 用字参考（补喜用）：" + "　".join(
+                    f"{s['字']}（{s['五行']}·{s['笔画']}画）" for s in suggestions
+                )
+            )
+        combos = name_combination_suggestions(
+            name_analysis["chars"], xishen["favorite_list"], xishen["avoid_list"],
+            name_stroke, name_school,
+        )
+        if combos:
+            name_lines.append("- 改名 / 取名候选：")
+            for combo in combos:
+                wuge_text = "　".join(f"{key}{value}" for key, value in combo["五格"].items())
+                name_lines.append(
+                    f"  - {name_analysis['surname']}{combo['名']}（五行 {combo['五行']} · "
+                    f"{combo['吉数']}吉 / {combo['半吉数']}半吉 / {combo['凶数']}凶 · 音律 {combo['音律']}）"
+                    f"　{wuge_text}"
+                )
 
-    st.session_state["_report_fp"] = _fp
+    zhouyi_lines = ["- 未起卦（在周易占卜页点击「起卦 / 解卦」后会自动纳入本报告）。"]
+    if st.session_state.get("gua_code") and st.session_state.get("gua_details"):
+        details = st.session_state["gua_details"]
+        code, ben, zhi, yao_results, explain = details[0], details[1], details[2], details[3], details[4]
+        dong = [YAO_POS[i] for i, v in enumerate(code) if v in ("6", "9")]
+        zhouyi_lines = [
+            f"- 本卦 / 之卦：{ben} 之 {zhi}（卦码 {code}）",
+            f"- 动爻：{'、'.join(dong) if dong else '无（静卦）'}",
+            f"- 卦辞：{yao_results.get(7, '')}",
+        ]
+        if explain:
+            zhouyi_lines.append("- 断卦提示：")
+            for item in explain:
+                if isinstance(item, str) and item.strip():
+                    zhouyi_lines.append(f"  - {item}")
+        zhouyi_lines.append("- 六爻爻辞：")
+        for i in range(1, 7):
+            mark = "（动）" if code[i - 1] in ("6", "9") else ""
+            zhouyi_lines.append(f"  - {YAO_POS[i-1]}{mark}　{yao_results.get(i, '')}")
+        ben_row = db.fetch_one("kb_gua64", "name", ben)
+        zhi_row = db.fetch_one("kb_gua64", "name", zhi)
+        zhouyi_lines.append(
+            f"- 本卦白话：{ben_row['meaning'] if ben_row else GUA64.get(ben, '')}"
+        )
+        zhouyi_lines.append(
+            f"- 之卦白话：{zhi_row['meaning'] if zhi_row else GUA64.get(zhi, '')}"
+        )
+
+    schools_lines = _school_report_lines(pairs, yun)
+
+    citation_blocks = _build_report_citation_blocks(
+        {"pairs": pairs, "xishen": xishen, "geju": geju, "shensha": shensha},
+        ziwei_result,
+        {"animal": animal, "zhi": sx_zhi, "element": SHENGXIAO[animal][1]},
+        {"analysis": name_analysis} if name_lines else None,
+    )
+    citations = _citation_block_lines(citation_blocks)
+
+    report = {
+        "bazi": bazi_lines,
+        "ziwei": ziwei_lines,
+        "shengxiao": shengxiao_lines,
+        "name": name_lines,
+        "zhouyi": zhouyi_lines,
+        "schools": schools_lines,
+        "citations": citations,
+        "citation_blocks": citation_blocks,
+        "modules": {
+            "八字": True,
+            "紫微": bool(ziwei_lines and not ziwei_err),
+            "生肖": True,
+            "姓名": bool(name_lines),
+            "周易": bool(st.session_state.get("gua_code") and st.session_state.get("gua_details")),
+            "流派合参": True,
+        },
+    }
+    st.session_state["full_report"] = report
+    st.session_state["_full_report_fp"] = _fp
+    return report
+
+
+def _sx_report_names(value):
+    """把生肖关系值转成动物名列表；与报告页 _sx_names 等价，供全量构建复用。"""
+    if isinstance(value, tuple):
+        return "、".join(shengxiaos[v] for v in value)
+    if value:
+        return shengxiaos[value]
+    return "—"
+
+
+def _school_report_lines(pairs, yun):
+    """八字五派合参的报告行；保持与流派合参页一致的口径。"""
+    school_outputs, school_chart = schools.run_all_schools(pairs)
+    weights = {w["school"]: w["weight"] for w in db.list_school_weights()}
+    lines = []
+    for out in school_outputs:
+        meta = schools.SCHOOL_META[out["school"]]
+        lines.append(f"- {meta['名称']}（{meta['引用']}）")
+        for dim_name in ("身强弱", "用神", "格局", "神煞"):
+            dim = out.get(dim_name)
+            if not dim:
+                continue
+            value = "、".join(dim["value"]) if isinstance(dim["value"], list) else dim["value"]
+            lines.append(f"  - {dim_name}：{value}（{dim['basis']}；{dim['cites']}）")
+    strength_outputs = []
+    for out in school_outputs:
+        dim = out.get("身强弱")
+        if dim:
+            strength_outputs.append({"school": out["school"], "身强弱": {"value": schools.norm_strength(dim["value"]), "basis": dim["basis"]}})
+    strength_vote = schools.categorical_vote(strength_outputs, "身强弱", weights)
+    strength_level = schools.level_from_confidence(strength_vote["confidence"], strength_vote["voter_count"])
+    lines.append(
+        f"- 身强弱（投票）：{strength_vote['winner']}（{strength_vote['voter_count']} 派参与，"
+        f"置信{strength_level}，重合度 {strength_vote['confidence']*100:.0f}%）"
+    )
+    ys = schools.yongshen_consensus(school_outputs, weights)
+    if ys["ranked"]:
+        parts = []
+        for wx, sup in ys["ranked"]:
+            tag = "高置信" if sup >= 2 else "单派主张"
+            parts.append(f"{wx}（支持 {sup:.1f}，{tag}）")
+        lines.append(f"- 用神（五行聚合）：{'、'.join(parts)}")
+    geju_vote = schools.categorical_vote(school_outputs, "格局", weights)
+    if geju_vote["winner"]:
+        lines.append(f"- 格局（投票）：{geju_vote['winner']}（置信{schools.level_from_confidence(geju_vote['confidence'], geju_vote['voter_count'])}）")
+    shensha_vote = schools.categorical_vote(school_outputs, "神煞", weights)
+    if shensha_vote["winner"]:
+        lines.append(f"- 神煞吉凶（投票）：{shensha_vote['winner']}（神煞派）")
+    if yun:
+        lines.append("- 大运吉凶 · 五派对照：")
+        try:
+            for dy in yun.getDaYun()[:8]:
+                gz = dy.getGanZhi()
+                if not gz:
+                    continue
+                vs = schools.verdicts(school_chart, gz)
+                score = 0.0
+                for school_key, verdict in vs.items():
+                    w = weights.get(school_key, 1.0)
+                    score += w if verdict == "吉" else (-w if verdict == "凶" else 0.0)
+                consensus = "吉" if score > 0 else ("凶" if score < 0 else "平")
+                detail = "；".join(
+                    f"{schools.SCHOOL_META[k]['名称']}{v}" for k, v in vs.items()
+                )
+                lines.append(
+                    f"  - {dy.getStartYear()}–{dy.getEndYear()} {gz}：{consensus}（{detail}）"
+                )
+        except Exception:
+            pass
+    return lines
 
 
 # ---------------------------------------------------------------------------
@@ -4214,12 +4528,14 @@ if active_module == "📛 姓名命理":
             "笔画体系",
             ["简体笔画", "康熙笔画"],
             horizontal=True,
+            key="name_stroke_system",
             help="简体笔画按现行简化字计；康熙笔画按繁体本字（《康熙字典》体例）计，是传统姓名五格常用口径。",
         )
         wuxing_school = st.radio(
             "五行流派",
             ["手工校订", "顺时字典"],
             horizontal=True,
+            key="name_wuxing_school",
             help="手工校订：常用字沿用项目人工校订五行，其余由顺时字典补齐；顺时字典：全部采用顺时字典的五行口径。",
         )
         name_analysis = analyze_name(name, xishen, stroke_system=stroke_system, wuxing_school=wuxing_school)
@@ -4896,7 +5212,7 @@ if active_module == "📋 综合报告":
     st.subheader("📋 综合报告")
     st.caption("报告只汇总当前会话已经算出的内容；规则结果与 AI 内容会分开标注。")
     st.caption("把本次会话已算出的八字、紫微、生肖、姓名结果拼成一份可导出的 Markdown 报告（只读快照）。")
-    _ensure_report_results()
+    full = _ensure_full_report_data()
     report_mode = st.radio(
         "报告模板",
         ["完整版", "简洁版"],
@@ -4907,17 +5223,6 @@ if active_module == "📋 综合报告":
     report_brief = report_mode == "简洁版"
     report_variant = "简洁版" if report_brief else "完整版"
 
-    def _sx_names(value):
-        if isinstance(value, tuple):
-            return "、".join(shengxiaos[v] for v in value)
-        if value:
-            return shengxiaos[value]
-        return "—"
-
-    rp_bz = st.session_state.get("rp_bazi")
-    rp_zw = st.session_state.get("rp_ziwei")
-    rp_sx = st.session_state.get("rp_shengxiao")
-    rp_nm = st.session_state.get("rp_name")
     ri = st.session_state.get("report_inputs") or {}
     rep_name = (ri.get("name") or "").strip() or "未填"
     rep_name_raw = (ri.get("name") or "").strip()
@@ -4936,71 +5241,14 @@ if active_module == "📋 综合报告":
         ("姓名", rep_name),
     ]
 
-    bazi_lines = None
-    if rp_bz:
-        bazi_lines = [
-            f"- 四柱：{'　'.join(g + z for g, z in rp_bz['pairs'])}",
-            "- 五行能量：" + "、".join(f"{w} {rp_bz['counts'][w]}" for w in WX_ORDER),
-            f"- 日主强弱：{rp_bz['strength']['level']}（同党占比 {rp_bz['strength']['ratio'] * 100:.0f}%）",
-            f"- 喜用神：{'、'.join(rp_bz['xishen']['favorite_list'])}；忌神：{'、'.join(rp_bz['xishen']['avoid_list'])}",
-            f"- 格局：{rp_bz['geju']['name']}（{rp_bz['geju']['meaning']}）",
-            "- 神煞：" + ("；".join(f"{it['name']}（{'、'.join(it['positions'])}）" for it in rp_bz['shensha']) or "无"),
-            "- 大运：" + ("；".join(rp_bz['dayun_preview']) if rp_bz['dayun_preview'] else "未计算"),
-        ]
-
-    ziwei_lines = None
-    if rp_zw:
-        ziwei_lines = [
-            f"- 五行局：{rp_zw.get('fiveElementsClass') or '—'}；命主：{rp_zw.get('soul') or '—'}；身主：{rp_zw.get('body') or '—'}",
-            f"- 农历四柱：{rp_zw.get('chineseDate') or '—'}",
-        ]
-        palace_summary = []
-        for p in rp_zw.get("palaces", []):
-            majors = "、".join(s.get("name", "") for s in p.get("majorStars", []))
-            palace_summary.append(f"{p.get('name', '')}：{majors or '无主星'}")
-        ziwei_lines.append("- 十二宫主星：" + "；".join(palace_summary))
-        muts = collect_mutagen(rp_zw)
-        ziwei_lines.append("- 四化：" + ("；".join(muts) if muts else "无"))
-        ziwei_lines.extend(report_utils.ziwei_decadal_report_lines(rp_zw))
-
-    shengxiao_lines = None
-    if rp_sx:
-        att = rp_sx["att"]
-        shengxiao_lines = [
-            f"- 生肖：{rp_sx['animal']}（年支 {rp_sx['zhi']} · 五行 {rp_sx['element']}）",
-            f"- 详解：{rp_sx['desc']}",
-            f"- 相合：三合 {_sx_names(att.get('合'))}；六合 {_sx_names(att.get('六'))}；三会 {_sx_names(att.get('会'))}",
-            f"- 冲刑害破：冲 {_sx_names(att.get('冲'))}；刑 {_sx_names(att.get('刑'))}；被刑 {_sx_names(att.get('被刑'))}；害 {_sx_names(att.get('害'))}；破 {_sx_names(att.get('破'))}",
-        ]
-
-    name_lines = None
-    if rp_nm:
-        analysis = rp_nm["analysis"]
-        name_lines = [
-            f"- 姓名：{rp_nm['name']}（{rp_nm['stroke_system']} · 五行流派 {rp_nm.get('wuxing_school', '手工校订')}）",
-            "- 拆字五行：" + "；".join(
-                f"{r.get('字')}（{r.get('部首', '—')} · {r.get('五行')} · {r.get('笔画')}画）{r.get('说明')}"
-                for r in analysis.get("rows", [])
-            ),
-            f"- 结论：{analysis.get('overall', '')}",
-        ]
-        if analysis.get("warnings"):
-            name_lines.append("- 提示：" + "；".join(analysis["warnings"]))
-        if rp_bz and analysis.get("chars"):
-            combos = name_combination_suggestions(
-                analysis["chars"],
-                rp_bz["xishen"]["favorite_list"],
-                rp_bz["xishen"]["avoid_list"],
-                rp_nm["stroke_system"],
-                rp_nm.get("wuxing_school", "手工校订"),
-                limit=5,
-            )
-            if combos:
-                cand_text = "、".join(
-                    f"{analysis['surname']}{c['名']}（{c['吉数']}吉/{c['凶数']}凶）"
-                    for c in combos
-                )
-                name_lines.append("- 改名/取名候选：" + cand_text)
+    bazi_lines = full["bazi"]
+    ziwei_lines = full["ziwei"]
+    shengxiao_lines = full["shengxiao"]
+    name_lines = full["name"]
+    zhouyi_lines = full["zhouyi"]
+    schools_lines = full["schools"]
+    citation_lines = full["citations"]
+    citation_blocks = full["citation_blocks"]
 
     ai_data = {
         "八字": st.session_state.get("bazi_ai_messages") or [],
@@ -5008,17 +5256,20 @@ if active_module == "📋 综合报告":
         "姓名": st.session_state.get("name_ai_messages") or [],
         "古书合参": st.session_state.get("classics_ai_messages") or [],
     }
-    modules = {
-        "八字": bool(rp_bz),
-        "紫微": bool(rp_zw),
-        "生肖": bool(rp_sx),
-        "姓名": bool(rp_nm),
-    }
+    modules = full["modules"]
     generated_at = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     generated_stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
     snapshot = {
         "inputs": inputs,
-        "rules": {"八字": bazi_lines, "紫微": ziwei_lines, "生肖": shengxiao_lines, "姓名": name_lines},
+        "rules": {
+            "八字": bazi_lines,
+            "紫微": ziwei_lines,
+            "生肖": shengxiao_lines,
+            "姓名": name_lines,
+            "周易": zhouyi_lines,
+            "流派合参": schools_lines,
+        },
+        "citations": citation_lines,
         "ai": ai_data,
         "modules": modules,
         "generated_at": generated_at,
@@ -5028,11 +5279,10 @@ if active_module == "📋 综合报告":
 
     status_badges = "　·　".join(
         f"{'✅' if modules.get(m) else '⬜'} **{m}**"
-        for m in ("八字", "紫微", "生肖", "姓名")
+        for m in ("八字", "紫微", "生肖", "姓名", "周易", "流派合参")
     )
     st.markdown(status_badges)
     st.markdown(report_md)
-    citation_blocks = _build_report_citation_blocks(rp_bz, rp_zw, rp_sx, rp_nm)
     if citation_blocks:
         with st.expander("📍 引用原文定位", expanded=False):
             st.caption(

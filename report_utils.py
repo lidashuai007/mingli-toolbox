@@ -34,6 +34,15 @@ MODULE_SOURCE_KEYS = {
     "姓名": ["姓名"],
 }
 
+REPORT_MODULES = (
+    ("八字", "八字"),
+    ("紫微", "紫微斗数"),
+    ("生肖", "生肖"),
+    ("姓名", "姓名"),
+    ("周易", "周易占卜"),
+    ("流派合参", "八字五派合参"),
+)
+
 
 def _brief_inputs_line(inputs):
     """把输入参数压缩成一行，供简洁版报告使用。"""
@@ -71,7 +80,7 @@ def _ai_summary_lines(ai, limit=180):
 def _brief_rule_lines(rules):
     """保留各模块顶层结论，去掉紫微大限等嵌套明细。"""
     lines = []
-    for module, title in (("八字", "八字"), ("紫微", "紫微斗数"), ("生肖", "生肖"), ("姓名", "姓名")):
+    for module, title in REPORT_MODULES:
         block = rules.get(module) or []
         kept = [line for line in block if not line.startswith("  ")]
         lines.append(f"### {title} {RULE_TAG}")
@@ -140,6 +149,14 @@ def build_report_markdown(snapshot, brief=False):
         citation_lines = _citation_lines(modules)
         lines.extend(citation_lines or ["（暂无已计算模块）"])
         lines.append("")
+        lines.append("## 引用原文定位")
+        lines.append("")
+        cite_lines = snapshot.get("citations") or []
+        if cite_lines:
+            lines.extend(cite_lines)
+        else:
+            lines.append("（本次会话未检索到相关古籍原文。）")
+        lines.append("")
         lines.append("## 元信息")
         lines.append("")
         lines.append(f"- 引擎版本：{ENGINE_VERSION} ｜ 数据结构版本：{SCHEMA_VERSION} ｜ 生成时间：{now}")
@@ -167,7 +184,7 @@ def build_report_markdown(snapshot, brief=False):
     # 二、规则生成区
     lines.append("## 二、规则生成区")
     lines.append("")
-    for module, title in (("八字", "八字"), ("紫微", "紫微斗数"), ("生肖", "生肖"), ("姓名", "姓名")):
+    for module, title in REPORT_MODULES:
         lines.append(f"### {title} {RULE_TAG}")
         lines.append("")
         block = rules.get(module)
@@ -211,8 +228,18 @@ def build_report_markdown(snapshot, brief=False):
     lines.extend(citation_lines or ["（暂无已计算模块）"])
     lines.append("")
 
-    # 五、元信息
-    lines.append("## 五、元信息")
+    # 五、引用原文定位
+    lines.append("## 五、引用原文定位")
+    lines.append("")
+    cite_lines = snapshot.get("citations") or []
+    if cite_lines:
+        lines.extend(cite_lines)
+    else:
+        lines.append("（本次会话未检索到相关古籍原文。）")
+    lines.append("")
+
+    # 六、元信息
+    lines.append("## 六、元信息")
     lines.append("")
     lines.append(f"- 引擎版本：{ENGINE_VERSION}")
     lines.append(f"- 数据结构版本：{SCHEMA_VERSION}")
@@ -369,7 +396,7 @@ def build_report_html(snapshot, brief=False):
         input_html = f'<table class="inputs"><tbody>{rows}</tbody></table>'
 
     rule_html = ""
-    for module, title in (("八字", "八字"), ("紫微", "紫微斗数"), ("生肖", "生肖"), ("姓名", "姓名")):
+    for module, title in REPORT_MODULES:
         block = rules.get(module) or []
         if brief:
             block = [ln for ln in block if not (ln or "").startswith("  ")]
@@ -407,6 +434,22 @@ def build_report_html(snapshot, brief=False):
 
     citation_items = _rule_list_items(_citation_lines(modules)) or '<li>（暂无已计算模块）</li>'
     citation_html = f'<section class="card"><h3>引用来源清单</h3><ul>{citation_items}</ul></section>'
+
+    cite_lines = snapshot.get("citations") or []
+    if cite_lines:
+        cite_parts = []
+        for line in cite_lines:
+            text = (line or "").strip()
+            if text.startswith("- "):
+                text = text[2:]
+            if text.startswith("【"):
+                cite_parts.append(f'<div class="cite-module">{_html_escape(text)}</div>')
+            else:
+                cite_parts.append(f'<div class="cite-line">{_inline_md(text)}</div>')
+        cite_content = "".join(cite_parts)
+    else:
+        cite_content = '<p class="muted">本次会话未检索到相关古籍原文。</p>'
+    citations_html = f'<section class="card"><h3>引用原文定位</h3>{cite_content}</section>'
 
     module_status = "".join(
         f'<span class="pill {'on' if ok else 'off'}">{_html_escape(m)}：{"已计算" if ok else "未计算"}</span>'
@@ -481,6 +524,8 @@ def build_report_html(snapshot, brief=False):
   .ai-who {{ font-size: 12px; font-weight: 700; color: var(--cinnabar); margin-bottom: 4px; }}
   .ai-body {{ white-space: pre-wrap; font-size: 14px; }}
   .ai-stamp {{ color: var(--muted); font-size: 11px; margin-top: 6px; }}
+  .cite-module {{ margin: 10px 0 4px; color: var(--cinnabar); font-weight: 700; }}
+  .cite-line {{ margin: 3px 0 3px 12px; font-size: 13px; color: #4a3f2e; }}
   .pills {{ display: flex; flex-wrap: wrap; gap: 8px; }}
   .pill {{ font-size: 12px; border-radius: 20px; padding: 2px 10px; }}
   .pill.on {{ background: rgba(47,125,99,.12); color: #2f7d63; }}
@@ -501,6 +546,7 @@ def build_report_html(snapshot, brief=False):
   {rule_html}
   {ai_html}
   {citation_html}
+  {citations_html}
   {meta_html}
   <footer>本工具仅供传统文化研究与娱乐参考，不构成任何决策建议。</footer>
 </div>
