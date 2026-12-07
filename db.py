@@ -523,6 +523,11 @@ def _expand_terms(term):
     return [t for t in terms if t]
 
 
+def expand_classic_terms(term):
+    """公开版：返回归一化并展开同义词后的检索词列表（供界面提示）。"""
+    return _expand_terms(term)
+
+
 def _context_snippet(text, idx, term_len, context_chars):
     start = max(0, idx - context_chars)
     end = min(len(text), idx + term_len + context_chars)

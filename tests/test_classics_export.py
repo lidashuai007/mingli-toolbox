@@ -10,6 +10,7 @@ from classics_export import (
     mark_highlight,
     citation_text,
     citation_block,
+    ranked_citations_text,
     ranked_hits_to_csv,
     ranked_hits_to_markdown,
     ranked_hits_to_detailed_markdown,
@@ -86,6 +87,12 @@ class TestClassicsExport(unittest.TestCase):
         self.assertIn("《淵海子平》·論傷官：傷官見官為禍", text)
         self.assertIn("《淵海子平》·論傷官：又見傷官", text)
         self.assertEqual(text.count("\n"), 1)
+
+    def test_ranked_citations_text(self):
+        text = ranked_citations_text(self.ranked)
+        self.assertIn("《淵海子平》·論傷官：傷官見官為禍", text)
+        self.assertIn("《淵海子平》·論傷官：又見傷官", text)
+        self.assertNotIn("**", text)
 
     def test_cited_markdown_has_citations(self):
         md = ranked_hits_to_cited_markdown(self.ranked, query="伤官")

@@ -251,11 +251,13 @@ class TestDatabase(unittest.TestCase):
 
     def test_classic_synonym_expansion(self):
         self.assertIn("偏官", db._expand_terms("七杀"))
+        self.assertIn("偏官", db.expand_classic_terms("七杀"))
         self.assertIn("正财", db._expand_terms("财星"))
         self.assertIn("阳刃", db._expand_terms("羊刃"))
         self.assertIn("日主", db._expand_terms("日元"))
         self.assertIn("咸池", db._expand_terms("桃花"))
         self.assertIn("岁运", db._expand_terms("流年"))
+        self.assertEqual(db.expand_classic_terms("伤官"), db._expand_terms("伤官"))
         self.assertEqual(t2s_map.normalize("紅鸞天喜"), "红鸾天喜")
         self.assertEqual(t2s_map.normalize("大運歲運"), "大运岁运")
 

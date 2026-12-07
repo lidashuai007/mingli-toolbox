@@ -162,6 +162,18 @@ def citation_block(book, title, items):
     return "\n".join(citation_text(item) for item in items)
 
 
+def ranked_citations_text(ranked):
+    """把全部命中整理成多行「《书名》·章节：原文」引用文本。"""
+    parts = []
+    for entry in ranked:
+        groups = {}
+        for item in entry.get("items", []):
+            groups.setdefault(item.get("title", ""), []).append(item)
+        for title, items in groups.items():
+            parts.append(citation_block(entry.get("book", ""), title, items))
+    return "\n".join(parts)
+
+
 def ranked_hits_to_cited_markdown(ranked, query=""):
     """生成带编号引用角标 + 文末引用出处清单的合参 Markdown。"""
     lines = ["# 古书合参检索结果（引用版）", ""]

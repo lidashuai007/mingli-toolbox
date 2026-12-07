@@ -5070,6 +5070,9 @@ if active_module == "📜 古书合参":
                 st.warning("未在所选典籍中检索到该关键词，可换用更短、更通用的词或选择全部典籍。")
             else:
                 ranked = db.rank_classic_hits(hits)
+                expanded_terms = db.expand_classic_terms(query)
+                if len(expanded_terms) > 1:
+                    st.caption("同义扩展检索：" + "、".join(expanded_terms) + "（简繁已归一；命中处按原文高亮）")
                 classic_status = classics_export.classify_classic_hits(ranked)
                 syn_status = classic_status["status"]
                 syn_icon = classic_status["icon"]
@@ -5104,6 +5107,16 @@ if active_module == "📜 古书合参":
                     mime="text/csv",
                     width="stretch",
                 )
+                all_citations = classics_export.ranked_citations_text(ranked)
+                if all_citations:
+                    st.html(
+                        report_utils.copy_button_html(
+                            all_citations,
+                            label="📋 复制全部命中引用",
+                            button_id="classics_copy_all_citations",
+                        ),
+                        unsafe_allow_javascript=True,
+                    )
 
                 st.markdown('<div class="mystic-card"><h4>合参结论</h4>', unsafe_allow_html=True)
                 book_line = "、".join(f"《{b}》" for b in ranked_books)
