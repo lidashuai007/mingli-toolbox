@@ -45,6 +45,19 @@ class TestDailyFortune(unittest.TestCase):
         self.assertIn("ji", result["overview"])
         self.assertIn("day_gz", result["overview"])
 
+    def test_daily_fortune_has_positions_and_xiu(self):
+        result = daily_fortune.daily_fortune()
+        positions = result["overview"]["positions"]
+        self.assertEqual(
+            set(positions),
+            {"喜神", "财神", "福神", "阳贵", "阴贵"},
+        )
+        self.assertTrue(all(positions.values()))
+        xiu = result["overview"]["xiu"]
+        self.assertTrue(xiu["name"])
+        self.assertIn(xiu["luck"], ("吉", "凶"))
+        self.assertTrue(xiu["song"])
+
     def test_daily_fortune_deterministic(self):
         d = datetime.date(2026, 12, 7)
         self.assertEqual(daily_fortune.daily_fortune(d), daily_fortune.daily_fortune(d))

@@ -152,6 +152,18 @@ def daily_fortune(date=None):
         "jishen": lunar.getDayJiShen(),
         "xiongsha": lunar.getDayXiongSha(),
         "lucky": WX_LUCKY.get(day_zhi_wx, {}),
+        "positions": {
+            "喜神": lunar.getDayPositionXiDesc(),
+            "财神": lunar.getDayPositionCaiDesc(),
+            "福神": lunar.getDayPositionFuDesc(),
+            "阳贵": lunar.getDayPositionYangGuiDesc(),
+            "阴贵": lunar.getDayPositionYinGuiDesc(),
+        },
+        "xiu": {
+            "name": lunar.getXiu(),
+            "luck": lunar.getXiuLuck(),
+            "song": lunar.getXiuSong(),
+        },
     }
     animals = [animal_daily(a, day_zhi) for a in ANIMAL_ORDER]
     return {"overview": overview, "animals": animals}

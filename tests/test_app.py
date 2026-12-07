@@ -170,6 +170,7 @@ class TestStreamlitRegression(unittest.TestCase):
         self.assertTrue(any("日柱" in v for v in markdown_values))
         self.assertTrue(any("古籍佐证" in v for v in markdown_values))
         self.assertTrue(any("依据" in v for v in markdown_values))
+        self.assertTrue(any("二十八宿值日" in v for v in markdown_values))
 
     def test_daily_fortune_filter_control(self):
         self._activate("🌅 每日运势")

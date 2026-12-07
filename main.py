@@ -3304,6 +3304,9 @@ if active_module == "🌅 每日运势":
             日干五行 <b>{ov['day_gan_wx']}</b> · 日支五行 <b>{ov['day_zhi_wx']}</b> ·
             今日幸运：颜色 {ov['lucky'].get('颜色','—')} · 数字 {ov['lucky'].get('数字','—')} · 方位 {ov['lucky'].get('方位','—')}
           </div>
+          <div style="margin-top:6px;color:#5c5240;font-size:13px;line-height:1.9;">
+            神煞方位：{' · '.join(f"{_k} <b>{_v}</b>" for _k, _v in ov['positions'].items() if _v)}
+          </div>
         </div>
         """,
         unsafe_allow_html=True,
@@ -3324,6 +3327,18 @@ if active_module == "🌅 每日运势":
             <span>吉神：{'、'.join(ov['jishen']) or '无'}</span><br/>
             <span>凶煞：{'、'.join(ov['xiongsha']) or '无'}</span>
           </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    st.markdown("#### 🏮 二十八宿值日")
+    st.caption("传统黄历二十八宿值日吉凶歌诀，仅供民俗参考。")
+    st.markdown(
+        f"""
+        <div class="mystic-card" style="margin-top:6px;">
+          <div style="font-size:16px;font-weight:700;color:#3a2f22;">{ov['xiu']['name']}宿 · {ov['xiu']['luck']}</div>
+          <div style="margin-top:6px;color:#6b5d3f;line-height:1.9;">{ov['xiu']['song']}</div>
         </div>
         """,
         unsafe_allow_html=True,
