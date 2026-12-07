@@ -62,6 +62,38 @@ class TestDailyFortune(unittest.TestCase):
         d = datetime.date(2026, 12, 7)
         self.assertEqual(daily_fortune.daily_fortune(d), daily_fortune.daily_fortune(d))
 
+    def test_daily_fortune_has_zeji_classical_fields(self):
+        ov = daily_fortune.daily_fortune()["overview"]
+        self.assertIn("zhi_xing", ov)
+        self.assertTrue(ov["zhi_xing"]["value"])
+        self.assertIn("吉凶", ov["zhi_xing"]["info"])
+        self.assertIn("说", ov["zhi_xing"]["info"])
+        self.assertTrue(ov["zhi_xing"]["cite"])
+
+        self.assertIn("tian_shen", ov)
+        self.assertTrue(ov["tian_shen"]["name"])
+        self.assertIn(ov["tian_shen"]["type"], ("黄道", "黑道"))
+        self.assertTrue(ov["tian_shen"]["info"]["说"])
+
+        self.assertIn("pengzu", ov)
+        self.assertTrue(ov["pengzu"]["gan"]["text"])
+        self.assertTrue(ov["pengzu"]["zhi"]["text"])
+        self.assertTrue(ov["pengzu"]["cite"])
+
+        self.assertTrue(ov["day_lu"]["text"])
+        self.assertTrue(ov["day_na_yin"]["text"])
+        self.assertTrue(ov["day_chong_shengxiao"])
+        self.assertTrue(ov["day_sha"])
+
+    def test_daily_fortune_zeji_known_date(self):
+        d = datetime.date(2026, 12, 7)
+        ov = daily_fortune.daily_fortune(d)["overview"]
+        self.assertEqual(ov["zhi_xing"]["value"], "平")
+        self.assertEqual(ov["tian_shen"]["name"], "玉堂")
+        self.assertEqual(ov["tian_shen"]["type"], "黄道")
+        self.assertEqual(ov["pengzu"]["gan"]["text"], "乙不栽植千株不长")
+        self.assertEqual(ov["pengzu"]["zhi"]["text"], "卯不穿井水泉不香")
+
 
 if __name__ == "__main__":
     unittest.main()

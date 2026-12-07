@@ -3393,6 +3393,63 @@ if active_module == "🌅 每日运势":
         unsafe_allow_html=True,
     )
 
+    st.markdown("#### 📿 择日神煞 · 古书规划")
+    st.caption("按建除十二神、黄黑道十二神、彭祖百忌等传统择日原则今译整理；「引」为参考典籍，不冒充古籍原文。")
+
+    def _jp_chip(label):
+        color = {
+            "吉": "#2f7d63", "平": "#8a6d1f", "凶": "#b03a2e", "—": "#8a7b63",
+        }.get(label, "#8a7b63")
+        return (
+            f'<span style="display:inline-block;color:{color};border:1px solid {color};'
+            f'border-radius:999px;padding:2px 12px;font-size:12px;font-weight:700;">{label}</span>'
+        )
+
+    zx = ov.get("zhi_xing", {})
+    zx_info = zx.get("info", {}) or {}
+    ts = ov.get("tian_shen", {})
+    ts_info = ts.get("info", {}) or {}
+    pz = ov.get("pengzu", {})
+    pz_gan = pz.get("gan", {}) or {}
+    pz_zhi = pz.get("zhi", {}) or {}
+    day_lu = ov.get("day_lu", {}) or {}
+    day_na_yin = ov.get("day_na_yin", {}) or {}
+    st.markdown(
+        f"""
+        <div class="mystic-card" style="margin-top:6px;line-height:1.9;">
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;">
+            <span style="font-size:18px;font-weight:700;color:#3a2f22;">建除值神 · {zx.get('value', '—')}</span>
+            {_jp_chip(zx_info.get('吉凶', '—'))}
+            <span style="color:#8a7b63;font-size:12px;">{zx.get('cite', '')}</span>
+          </div>
+          <div style="color:#6b5d3f;margin-top:4px;">{zx_info.get('说', '')}</div>
+          <div style="color:#5c5240;font-size:13px;margin-top:4px;">
+            宜：{('、'.join(zx_info.get('宜', [])) if zx_info.get('宜') else '无')} ·
+            忌：{('、'.join(zx_info.get('忌', [])) if zx_info.get('忌') else '无')}
+          </div>
+          <div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;">
+            <span style="font-size:18px;font-weight:700;color:#3a2f22;">值日天神 · {ts.get('name', '—')}</span>
+            <span style="color:#8a6d1f;font-weight:700;">{ts.get('type', '—')}</span>
+            {_jp_chip(ts.get('luck', '—'))}
+            <span style="color:#8a7b63;font-size:12px;">{ts.get('cite', '')}</span>
+          </div>
+          <div style="color:#6b5d3f;margin-top:4px;">{ts_info.get('说', '')}</div>
+          <div style="margin-top:12px;color:#5c5240;">
+            <div><b>彭祖百忌 · 日干</b>：{pz_gan.get('text') or '—'}</div>
+            <div><b>彭祖百忌 · 日支</b>：{pz_zhi.get('text') or '—'}</div>
+            <div style="color:#8a7b63;font-size:12px;">{pz.get('cite', '')}</div>
+          </div>
+          <div style="margin-top:10px;color:#5c5240;font-size:13px;">
+            日禄：<b>{day_lu.get('text') or '—'}</b> ·
+            日纳音：<b>{day_na_yin.get('text') or '—'}</b> ·
+            冲生肖：<b>{ov.get('day_chong_shengxiao') or '—'}</b> ·
+            日煞方：<b>{ov.get('day_sha') or '—'}</b>
+          </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
     st.markdown("#### 🐾 十二生肖 · 今日运势")
     st.caption("按「日支 vs 生肖支」的六合、三合、相冲、相刑、相害、相破关系推算；大吉 / 凶为逐日参考，不构成决策建议。")
     _benming = ZHI_ANIMAL.get(year_zhi, "")

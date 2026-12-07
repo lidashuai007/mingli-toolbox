@@ -10,6 +10,12 @@ import datetime
 from lunar_python import Solar
 
 from data_kb import SHENGXIAO, SHENGXIAO_FULL, GROUP_OF_ZHI, ZHI_CHONG
+from daily_fortune_kb import (
+    SOURCES as ZEJI_SOURCES,
+    jianchu_info,
+    huanghei_info,
+    pengzu_info,
+)
 
 
 GAN_WUXING = {
@@ -164,6 +170,27 @@ def daily_fortune(date=None):
             "luck": lunar.getXiuLuck(),
             "song": lunar.getXiuSong(),
         },
+        "zhi_xing": {
+            "value": lunar.getZhiXing(),
+            "info": jianchu_info(lunar.getZhiXing()),
+            "cite": ZEJI_SOURCES["建除"],
+        },
+        "tian_shen": {
+            "name": lunar.getDayTianShen(),
+            "luck": lunar.getDayTianShenLuck(),
+            "type": lunar.getDayTianShenType(),
+            "info": huanghei_info(lunar.getDayTianShen()),
+            "cite": ZEJI_SOURCES["黄黑道"],
+        },
+        "pengzu": {
+            "gan": {"text": lunar.getPengZuGan(), "info": pengzu_info(day_gan)},
+            "zhi": {"text": lunar.getPengZuZhi(), "info": pengzu_info(day_zhi)},
+            "cite": ZEJI_SOURCES["彭祖"],
+        },
+        "day_lu": {"text": lunar.getDayLu(), "cite": ZEJI_SOURCES["禄神"]},
+        "day_na_yin": {"text": lunar.getDayNaYin(), "cite": ZEJI_SOURCES["纳音"]},
+        "day_chong_shengxiao": lunar.getDayChongShengXiao(),
+        "day_sha": lunar.getDaySha(),
     }
     animals = [animal_daily(a, day_zhi) for a in ANIMAL_ORDER]
     return {"overview": overview, "animals": animals}
