@@ -244,17 +244,57 @@ class TestStreamlitRegression(unittest.TestCase):
         button_labels = {b.label for b in self.at.button}
         self.assertIn("🔮 起卦 / 解卦", button_labels)
 
+    def test_zhouyi_cast_renders_result(self):
+        at = self._fresh_app()
+        at.session_state["active_module"] = "☯ 周易占卜"
+        at.run()
+        self.assertEqual(len(at.exception), 0)
+        cast_buttons = [b for b in at.button if b.label == "🔮 起卦 / 解卦"]
+        self.assertTrue(cast_buttons)
+        cast_buttons[0].click()
+        at.run()
+        self.assertEqual(len(at.exception), 0)
+        markdown_values = [m.value for m in at.markdown]
+        self.assertTrue(any("本卦 / 之卦 · 白话解读" in v for v in markdown_values))
+        self.assertTrue(any("六爻爻辞" in v for v in markdown_values))
+        self.assertTrue(any("卦辞" in v for v in markdown_values))
+
     def test_shengxiao_matrix_rendered(self):
         self._activate("🐉 生肖命理")
         self.assertEqual(len(self.at.exception), 0)
         markdown_values = [m.value for m in self.at.markdown]
         self.assertTrue(any("sx-matrix" in v for v in markdown_values))
 
+    def test_shengxiao_full_render(self):
+        at = self._fresh_app()
+        at.session_state["active_module"] = "🐉 生肖命理"
+        at.run()
+        self.assertEqual(len(at.exception), 0)
+        metric_labels = {m.label for m in at.metric}
+        self.assertTrue({"生肖", "年支", "五行"}.issubset(metric_labels))
+        markdown_values = [m.value for m in at.markdown]
+        self.assertTrue(any("生肖详解" in v for v in markdown_values))
+        self.assertTrue(any("sx-matrix" in v for v in markdown_values))
+        button_labels = {b.label for b in at.button}
+        self.assertIn("💾 保存此生肖命理", button_labels)
+
     def test_name_module_prompts_when_empty(self):
         self._activate("📛 姓名命理")
         self.assertEqual(len(self.at.exception), 0)
         info_values = [m.value for m in self.at.info]
         self.assertTrue(any("请先在左侧填写并确认姓名" in v for v in info_values))
+
+    def test_name_analysis_full_sections(self):
+        at = self._fresh_app()
+        at.session_state["name_input"] = "李四明"
+        at.run()
+        at.session_state["active_module"] = "📛 姓名命理"
+        at.run()
+        self.assertEqual(len(at.exception), 0)
+        markdown_values = [m.value for m in at.markdown]
+        self.assertTrue(any("姓名用字与喜用对照" in v for v in markdown_values))
+        self.assertTrue(any("三才五格（民俗参考）" in v for v in markdown_values))
+        self.assertTrue(any("白话结论" in v for v in markdown_values))
 
     def test_classics_search_controls_present(self):
         self._activate("📜 古书合参")
